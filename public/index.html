@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cpath d='M16 9.5a2.4 2.4 0 1 1 2.4 2.4c-1.3 0-2.4.8-2.4 2.1M16 14 6 22h20Z' fill='none' stroke='%23F2C230' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
-<body>
+<body class="view-home">
   <header class="topbar">
-    <a class="logo" href="./" aria-label="나만의 옷 코디 처음으로">
+    <a class="logo" href="#home" aria-label="나만의 옷 코디 처음 화면으로">
       <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 8.5a2.6 2.6 0 1 1 2.6 2.6c-1.4 0-2.6.9-2.6 2.3M16 13.4 5 22.5h22Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
       나만의 옷 코디
     </a>
     <nav class="nav-links" aria-label="바로가기">
-      <a href="#app">피팅룸</a>
+      <a href="#app" data-view="app">피팅룸</a>
       <a href="#bodyPanel">내 몸</a>
       <a href="#addPanel">옷 추가</a>
     </nav>
@@ -302,6 +302,28 @@
   </script>
   <script type="module" src="js/app.js"></script>
   <script>
+    // 첫 화면과 피팅룸은 한 번에 하나만 보여 준다. 스크롤로 이어지지 않고,
+    // "피팅룸"·"시작하기"·"지금 입혀 보기"를 누르면 피팅룸으로 넘어간다. (주소 #app, 뒤로 가기로 첫 화면)
+    (() => {
+      const APP = ['#app', '#bodyPanel', '#addPanel'];
+      const show = () => {
+        const hash = location.hash;
+        const app = APP.includes(hash);
+        document.body.classList.toggle('view-app', app);
+        document.body.classList.toggle('view-home', !app);
+        document.querySelector('[data-view="app"]').toggleAttribute('aria-current', app);
+        if (!app) return window.scrollTo(0, 0);
+        // 내 몸·옷 추가는 피팅룸으로 넘어간 뒤 그 칸을 보여 준다.
+        const panel = hash === '#app' ? null : document.querySelector(hash);
+        requestAnimationFrame(() => {
+          window.scrollTo(0, 0);
+          panel?.scrollIntoView({ block: 'start' });
+        });
+      };
+      addEventListener('hashchange', show);
+      show();
+    })();
+
     // 첫 화면 오른쪽 마네킹: 실제 3D 화면에서 5도씩 찍은 72장을 넘겨 360도로 계속 돌린다.
     // 움직임 줄이기 설정이면 돌리지 않고 정면 사진만 보여 준다.
     (() => {

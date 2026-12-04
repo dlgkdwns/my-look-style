@@ -671,6 +671,7 @@ function wornEntries() {
 }
 
 let drawing = 0;
+let lastDraw = Promise.resolve(); // 마지막으로 시작한 마네킹 그리기 (프리셋 사진을 찍기 전에 기다린다)
 async function drawMannequin() {
   if (!viewer) return;
   const mine = ++drawing;
@@ -688,7 +689,7 @@ function renderStage() {
   for (const button of document.querySelectorAll('[data-gender]')) {
     button.setAttribute('aria-pressed', String(button.dataset.gender === gender));
   }
-  drawMannequin();
+  lastDraw = drawMannequin();
   const worn = wornEntries();
   const rank = Object.keys(CATEGORIES);
   const order = Object.keys(worn).sort((a, b) => rank.indexOf(worn[a].item.cat) - rank.indexOf(worn[b].item.cat));
@@ -700,6 +701,7 @@ function renderStage() {
     });
   }));
   $('#undressAll').disabled = !order.length;
+  renderPresetSave();
   renderOuterMode(worn);
   $('#wornPanel').hidden = !order.length;
   renderAdjust(worn, order);
@@ -1140,6 +1142,131 @@ function undressAll() {
 $('#undressAll').addEventListener('click', undressAll);
 $('#wdUndress').addEventListener('click', undressAll);
 
+// ───────── 프리셋 룸: 완성한 코디 세트 저장 (최대 20개) ─────────
+// 한 프리셋 = { id, savedAt, worn(부위→옷 id), closed(겉옷 여밈), thumb(정면 마네킹 사진) }
+const PRESET_MAX = 20;
+let presets = load('presets', []);
+const savePresets = () => save('presets', presets);
+const sameSet = (a, b) => {
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => a[k] === b[k]);
+};
+const wornCount = () => Object.keys(wornEntries()).length;
+
+// 피팅룸의 "저장하기": 옷을 하나라도 입었고, 20개가 다 차지 않았을 때만 누를 수 있다.
+function renderPresetSave() {
+  const button = $('#presetSave');
+  const full = presets.length >= PRESET_MAX;
+  button.disabled = !wornCount() || full;
+  button.title = full ? `프리셋은 ${PRESET_MAX}개까지 저장할 수 있어요. 프리셋 룸에서 하나를 지워 주세요.`
+    : !wornCount() ? '옷을 하나 이상 입히면 저장할 수 있어요.' : `지금 코디를 프리셋으로 저장 (${presets.length}/${PRESET_MAX})`;
+  $('#presetCountBadge').textContent = `${presets.length}/${PRESET_MAX}`;
+}
+
+// 정면 마네킹을 3:4 사진으로 찍는다. 3D 화면을 쓸 수 없으면 사진 없이 저장한다.
+async function presetThumb() {
+  const canvas = $('#stage canvas');
+  if (!viewer || !canvas) return '';
+  await lastDraw;
+  viewer.view(0);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const out = document.createElement('canvas');
+  out.width = 300;
+  out.height = 400;
+  const cw = Math.min(canvas.width, canvas.height * 0.75);
+  out.getContext('2d').drawImage(canvas, (canvas.width - cw) / 2, 0, cw, canvas.height, 0, 0, 300, 400);
+  return out.toDataURL('image/webp', 0.85);
+}
+
+async function savePreset() {
+  const worn = Object.fromEntries(Object.entries(wornEntries()).map(([slot, { item }]) => [slot, item.id]));
+  if (!Object.keys(worn).length) return;
+  if (presets.length >= PRESET_MAX) {
+    return message('#stageMsg', `프리셋은 ${PRESET_MAX}개까지 저장할 수 있어요. 프리셋 룸에서 하나를 지워 주세요.`, true);
+  }
+  const same = presets.findIndex((p) => sameSet(p.worn, worn) && p.closed === state.outerClosed);
+  if (same >= 0) return message('#stageMsg', `같은 코디가 이미 프리셋 ${same + 1}번에 있어요.`);
+  const button = $('#presetSave');
+  button.disabled = true;
+  try {
+    const preset = { id: crypto.randomUUID(), savedAt: Date.now(), worn, closed: state.outerClosed, thumb: await presetThumb() };
+    presets.push(preset);
+    try {
+      savePresets();
+    } catch {
+      presets.pop();
+      throw new Error('브라우저 저장 공간이 부족해요.');
+    }
+    message('#stageMsg', `프리셋 ${presets.length}번으로 저장했어요. 프리셋 룸에서 볼 수 있어요.`);
+    renderPresets();
+  } catch (err) {
+    message('#stageMsg', `프리셋을 저장하지 못했어요: ${err.message}`, true);
+  }
+  renderPresetSave();
+}
+$('#presetSave').addEventListener('click', savePreset);
+
+// 프리셋 룸: 저장한 순서대로 1번부터 보여 준다.
+function renderPresets() {
+  const list = $('#presetList');
+  $('#presetCount').textContent = `${presets.length} / ${PRESET_MAX}`;
+  $('#presetEmpty').hidden = presets.length > 0;
+  const rank = Object.keys(CATEGORIES);
+  list.replaceChildren(...presets.map((preset, i) => {
+    // 부위 이름은 "accessory:head"처럼 생겨 분류만 떼어 쓴다.
+    const catOf = (slot) => slot.split(':')[0];
+    const slots = Object.keys(preset.worn).sort((a, b) => rank.indexOf(catOf(a)) - rank.indexOf(catOf(b)));
+    const pieces = slots.map((slot) => {
+      const item = state.items.get(preset.worn[slot]);
+      const gone = !item || item.trashedAt;
+      return h('li', { className: gone ? 'gone' : '' },
+        h('span', { className: 'cat', textContent: CATEGORIES[catOf(slot)]?.label || '옷' }),
+        h('span', { className: 'name', textContent: gone ? '옷장에 없는 옷' : item.name }));
+    });
+    const date = new Date(preset.savedAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
+    return h('li', { className: 'preset-card' },
+      h('div', { className: 'preset-pic' },
+        h('span', { className: 'preset-no', textContent: String(i + 1).padStart(2, '0') }),
+        preset.thumb ? h('img', { src: preset.thumb, alt: `프리셋 ${i + 1}번 코디를 입은 마네킹` }) : h('span', { className: 'preset-nopic', textContent: '사진 없음' })),
+      h('div', { className: 'preset-body' },
+        h('h3', { textContent: `프리셋 ${i + 1}` }),
+        h('p', { className: 'preset-meta', textContent: `${date} 저장 · ${slots.length}벌${preset.closed ? ' · 겉옷 여밈' : ''}` }),
+        h('ul', { className: 'preset-items' }, ...pieces),
+        h('div', { className: 'preset-actions' },
+          h('button', { type: 'button', className: 'primary', textContent: '입혀 보기', onclick: () => wearPreset(preset) }),
+          h('button', { type: 'button', textContent: '삭제', onclick: () => deletePreset(preset, i + 1) }))));
+  }));
+}
+
+// 프리셋의 옷을 그대로 입히고 피팅룸으로 간다. 옷장에서 지운 옷은 빼고 입힌다.
+function wearPreset(preset) {
+  const worn = {};
+  let missing = 0;
+  for (const [slot, id] of Object.entries(preset.worn)) {
+    const item = state.items.get(id);
+    if (item && !item.trashedAt) worn[slot] = id;
+    else missing++;
+  }
+  state.worn = worn;
+  state.outerClosed = preset.closed;
+  save('worn', state.worn);
+  save('outerClosed', state.outerClosed);
+  state.adjustCat = null;
+  renderStage();
+  location.hash = '#app';
+  // 마네킹을 다 그린 뒤에 알려야 그리기가 끝나며 지우는 안내에 덮이지 않는다.
+  if (missing) lastDraw.then(() => message('#stageMsg', `옷장에 없는 옷 ${missing}벌은 빼고 입혔어요.`));
+}
+
+function deletePreset(preset, no) {
+  if (!confirm(`프리셋 ${no}번을 지울까요? 지운 프리셋은 되돌릴 수 없어요. (옷장의 옷은 그대로예요)`)) return;
+  presets = presets.filter((p) => p.id !== preset.id);
+  savePresets();
+  renderPresets();
+  renderPresetSave();
+}
+addEventListener('hashchange', () => { if (location.hash === '#presets') renderPresets(); });
+
 // ───────── 옷장 팝업 ─────────
 const wardrobe = createWardrobe({
   items: state.items,
@@ -1200,7 +1327,7 @@ async function start() {
   }
   renderCloset();
   renderStage();
-
+  renderPresets();
 }
 
 start();

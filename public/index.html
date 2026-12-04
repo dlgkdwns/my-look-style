@@ -21,6 +21,7 @@
       <a href="#app" data-view="app">피팅룸</a>
       <a href="#bodyPanel">내 몸</a>
       <a href="#addPanel">옷 추가</a>
+      <a href="#presets" data-view="presets">프리셋 룸</a>
     </nav>
     <div class="nav-right">
       <button type="button" id="wardrobeBtn" aria-haspopup="dialog">옷장 열기</button>
@@ -48,6 +49,22 @@
     <figure class="hero-model">
       <img id="heroModel" src="assets/hero/spin/00.webp" alt="카멜 코트를 입은 마네킹이 360도로 도는 모습">
     </figure>
+  </section>
+
+  <!-- 프리셋 룸: 피팅룸에서 저장한 코디 세트 (1번부터 최대 20개) -->
+  <section class="preset-room" id="presets" aria-labelledby="presetTitle">
+    <div class="preset-head">
+      <div>
+        <h1 id="presetTitle">프리셋 룸</h1>
+        <p>피팅룸에서 완성해 저장한 코디 세트예요. 누르면 그대로 다시 입혀 볼 수 있어요.</p>
+      </div>
+      <span class="preset-count" id="presetCount">0 / 20</span>
+    </div>
+    <ol class="preset-list" id="presetList"></ol>
+    <div class="preset-empty" id="presetEmpty">
+      <p>아직 저장한 프리셋이 없어요.<br>피팅룸에서 옷을 입힌 뒤 <b>저장하기</b>를 눌러 보세요.</p>
+      <a class="cta small" href="#app">피팅룸으로 가기</a>
+    </div>
   </section>
 
   <main id="app">
@@ -113,6 +130,11 @@
           <button type="button" id="fullBtn" aria-pressed="false">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
             <span class="label">전체화면</span>
+          </button>
+          <!-- 지금 코디를 프리셋 룸에 저장 (옷을 하나라도 입었을 때만 누를 수 있다) -->
+          <button type="button" id="presetSave" disabled>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+            저장하기 <span class="badge" id="presetCountBadge">0/20</span>
           </button>
           <p class="msg" id="stageMsg" role="status"></p>
           <span class="live-chip"><span class="dot" aria-hidden="true"></span>실시간 3D</span>
@@ -304,14 +326,15 @@
   <script>
     // 첫 화면과 피팅룸은 한 번에 하나만 보여 준다. 스크롤로 이어지지 않고,
     // "피팅룸"·"시작하기"·"지금 입혀 보기"를 누르면 피팅룸으로 넘어간다. (주소 #app, 뒤로 가기로 첫 화면)
+    // 프리셋 룸(#presets)도 같은 방식으로 따로 보여 준다.
     (() => {
       const APP = ['#app', '#bodyPanel', '#addPanel'];
       const show = () => {
         const hash = location.hash;
-        const app = APP.includes(hash);
-        document.body.classList.toggle('view-app', app);
-        document.body.classList.toggle('view-home', !app);
-        document.querySelector('[data-view="app"]').toggleAttribute('aria-current', app);
+        const view = APP.includes(hash) ? 'app' : hash === '#presets' ? 'presets' : 'home';
+        const app = view === 'app';
+        for (const v of ['home', 'app', 'presets']) document.body.classList.toggle(`view-${v}`, v === view);
+        for (const link of document.querySelectorAll('[data-view]')) link.toggleAttribute('aria-current', link.dataset.view === view);
         if (!app) return window.scrollTo(0, 0);
         // 내 몸·옷 추가는 피팅룸으로 넘어간 뒤 그 칸을 보여 준다.
         const panel = hash === '#app' ? null : document.querySelector(hash);

@@ -139,16 +139,51 @@ body {
 
 /* ───── 첫 화면 ↔ 피팅룸: 한 번에 하나만 ─────
    첫 화면일 때 피팅룸은 화면 밖에 숨겨 두되 크기는 유지한다. (3D 마네킹이 제 크기로 준비되도록) */
-body.view-home main {
+body.view-home main, body.view-presets main {
   position: fixed; top: 92px; left: 0; right: 0;
   visibility: hidden; pointer-events: none;
 }
-body.view-app .hero { display: none; }
-body.view-app main, body.view-home .hero { animation: view-in .35s ease both; }
+body:not(.view-home) .hero { display: none; }
+body:not(.view-presets) .preset-room { display: none; }
+body.view-app main, body.view-home .hero, body.view-presets .preset-room { animation: view-in .35s ease both; }
 @keyframes view-in { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) {
-  body.view-app main, body.view-home .hero { animation: none; }
+  body.view-app main, body.view-home .hero, body.view-presets .preset-room { animation: none; }
 }
+
+/* ───── 프리셋 룸 ───── */
+.preset-room { max-width: 1400px; margin: 0 auto; padding: 40px 32px 64px; }
+.preset-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.preset-head h1 { margin: 0; font-size: clamp(32px, 3vw, 44px); font-weight: 800; letter-spacing: -.035em; }
+.preset-head p { margin: 8px 0 0; color: var(--sub); font-size: 15px; }
+.preset-count { flex: none; padding: 6px 14px; border-radius: 999px; background: var(--wine); color: var(--cream); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.preset-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.preset-card {
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .6); border-radius: 22px;
+  background: var(--glass); box-shadow: var(--card-shadow);
+}
+.preset-pic { position: relative; aspect-ratio: 3 / 4; background: radial-gradient(ellipse 70% 75% at 50% 42%, #f6f6f9 0%, #e6e6ed 62%, #d8d8e1 100%); }
+.preset-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.preset-nopic { position: absolute; inset: 0; display: grid; place-items: center; color: var(--sub); font-size: 13px; }
+.preset-no {
+  position: absolute; top: 12px; left: 12px; z-index: 1; padding: 3px 11px; border-radius: 999px;
+  background: var(--wine); color: var(--cream); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.preset-body { display: flex; flex: 1; flex-direction: column; padding: 16px 18px 18px; }
+.preset-body h3 { margin: 0; font-size: 17px; font-weight: 800; }
+.preset-meta { margin: 2px 0 10px; color: var(--sub); font-size: 12px; }
+.preset-items { display: grid; gap: 4px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; }
+.preset-items li { display: flex; gap: 8px; min-width: 0; }
+.preset-items .cat { flex: none; width: 4.5em; color: var(--sub); }
+.preset-items .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.preset-items li.gone .name { color: var(--faint); font-weight: 400; text-decoration: line-through; }
+.preset-actions { display: flex; gap: 8px; margin-top: auto; }
+.preset-actions .primary { flex: 1; }
+.preset-actions button:not(.primary):hover { border-color: var(--danger); color: var(--danger); }
+.preset-empty { padding: 64px 24px; border: 1.5px dashed #cfd0da; border-radius: 24px; text-align: center; color: var(--sub); font-size: 15px; line-height: 1.7; }
+.preset-empty b { color: var(--ink); }
+.cta.small { margin-top: 20px; padding: 8px 24px; font-size: 16px; box-shadow: 5px 5px 0 #000; }
 
 /* ───── 3단 카드 ───── */
 main {
@@ -330,6 +365,16 @@ button.danger { border-color: var(--danger); color: var(--danger); }
   position: absolute; top: 16px; right: 16px; z-index: 3;
   display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 14px; font-size: 13px;
 }
+/* 전체화면 바로 아래의 프리셋 저장하기 */
+#presetSave {
+  position: absolute; top: 60px; right: 16px; z-index: 3;
+  display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 14px; font-size: 13px;
+  border-color: var(--wine); background: var(--wine); color: var(--cream); font-weight: 700;
+}
+#presetSave:hover:not(:disabled) { background: var(--wine-2); }
+#presetSave:disabled { border-color: rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .78); color: var(--sub); opacity: .75; }
+#presetSave .badge { padding: 0 6px; border-radius: 999px; background: rgba(253, 240, 213, .2); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#presetSave:disabled .badge { background: var(--field); }
 .stage-hint { position: absolute; top: 66px; left: 18px; margin: 0; color: var(--sub); font-size: 12px; pointer-events: none; }
 .stage-box .msg {
   position: absolute; top: 56px; left: 50%; z-index: 3; transform: translateX(-50%);
@@ -552,8 +597,10 @@ body.stage-full #stagePanel { z-index: 100; }
 
 /* ───── 태블릿: 마네킹을 맨 위에, 패널 둘은 아래에 나란히 ───── */
 @media (max-width: 1100px) {
-  .nav-links { display: none; }
-  .topbar { grid-template-columns: 1fr auto; }
+  /* 좁은 화면: 메뉴는 피팅룸·프리셋 룸만 남긴다 */
+  .nav-links { gap: 18px; }
+  .nav-links a:not([data-view]) { display: none; }
+  .topbar { grid-template-columns: auto 1fr auto; }
   .hero { grid-template-columns: 1fr 1fr; padding: 32px 24px 56px; }
   .hero-copy { grid-column: 1 / -1; order: -1; }
   .hero-garment { width: min(100%, 260px); }
@@ -568,7 +615,10 @@ body.stage-full #stagePanel { z-index: 100; }
   .topbar { width: calc(100% - 20px); margin: 10px auto 0; padding-left: 14px; }
   .nav-right { gap: 12px; }
   #wardrobeBtn { font-size: 14px; }
-  .nav-start { padding: 8px 14px; font-size: 14px; }
+  .nav-start { display: none; }
+  .logo { font-size: 0; gap: 0; }
+  .nav-links { justify-content: center; gap: 14px; }
+  .nav-links a { font-size: 14px; }
   .hero { padding: 24px 16px 48px; gap: 12px; min-height: 0; }
   .hero-arrow { width: 180px; }
   .cta { padding: 10px 28px; }

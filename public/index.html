@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>나만의 옷 코디</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cpath d='M16 9.5a2.4 2.4 0 1 1 2.4 2.4c-1.3 0-2.4.8-2.4 2.1M16 14 6 22h20Z' fill='none' stroke='%23F2C230' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
@@ -14,15 +17,40 @@
       <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 8.5a2.6 2.6 0 1 1 2.6 2.6c-1.4 0-2.6.9-2.6 2.3M16 13.4 5 22.5h22Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
       나만의 옷 코디
     </a>
-    <button type="button" id="wardrobeBtn" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
-        <path d="M4 3h16v16H4zM12 3v16M6 19v2M18 19v2M9.5 10v3M14.5 10v3"/>
-      </svg>
-      옷장
-    </button>
+    <nav class="nav-links" aria-label="바로가기">
+      <a href="#app">피팅룸</a>
+      <a href="#bodyPanel">내 몸</a>
+      <a href="#addPanel">옷 추가</a>
+    </nav>
+    <div class="nav-right">
+      <button type="button" id="wardrobeBtn" aria-haspopup="dialog">옷장 열기</button>
+      <a class="nav-start" href="#app">시작하기</a>
+    </div>
   </header>
 
-  <main>
+  <!-- 첫 화면: 왼쪽 옷 · 가운데 문구 · 오른쪽 그 옷을 입은 마네킹 -->
+  <section class="hero" aria-labelledby="heroTitle">
+    <figure class="hero-garment">
+      <img src="assets/hero/coat-photo.png" alt="카멜 울 코트 상품 사진" width="454" height="645">
+      <span class="floor-shadow" aria-hidden="true"></span>
+    </figure>
+
+    <div class="hero-copy">
+      <svg class="hero-arrow" viewBox="0 0 300 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 30C70 6 190 2 284 26"/><path d="M262 12l22 14-26 6"/>
+      </svg>
+      <h1 id="heroTitle">옷을 사기 전에<br>먼저 입어 보는<br><span class="grad">3D 피팅룸</span></h1>
+      <p class="lead">내 키와 몸무게로 만든 마네킹에 옷장 속 옷을 입혀 보세요. 옷 사진 한 장이면 AI가 옷을 만들어 옷장에 걸어 줍니다. 사이즈가 맞는지도 바로 알려 줘요.</p>
+      <a class="cta" href="#app">지금 입혀 보기</a>
+      <p class="fine">가입 필요 없음. 설치 필요 없음. 무료.</p>
+    </div>
+
+    <figure class="hero-model">
+      <img id="heroModel" src="assets/hero/spin/00.webp" alt="카멜 코트를 입은 마네킹이 360도로 도는 모습">
+    </figure>
+  </section>
+
+  <main id="app">
     <!-- 왼쪽: 내 몸 -->
     <aside class="side left">
       <section class="panel" id="bodyPanel">
@@ -87,6 +115,7 @@
             <span class="label">전체화면</span>
           </button>
           <p class="msg" id="stageMsg" role="status"></p>
+          <span class="live-chip"><span class="dot" aria-hidden="true"></span>실시간 3D</span>
           <p class="stage-hint">끌어서 돌리기 · 휠로 확대</p>
         </div>
         <div class="stage-foot">
@@ -272,5 +301,29 @@
     { "imports": { "three": "./vendor/three/three.module.js", "three/addons/controls/OrbitControls.js": "./vendor/three/OrbitControls.js" } }
   </script>
   <script type="module" src="js/app.js"></script>
+  <script>
+    // 첫 화면 오른쪽 마네킹: 실제 3D 화면에서 5도씩 찍은 72장을 넘겨 360도로 계속 돌린다.
+    // 움직임 줄이기 설정이면 돌리지 않고 정면 사진만 보여 준다.
+    (() => {
+      const COUNT = 72, FPS = 16;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const img = document.getElementById('heroModel');
+      const srcs = Array.from({ length: COUNT }, (_, i) => `assets/hero/spin/${String(i).padStart(2, '0')}.webp`);
+      const ready = srcs.map((src) => { const im = new Image(); im.src = src; return im.decode().catch(() => {}); });
+
+      let frame = 0, last = 0;
+      Promise.all(ready).then(() => {
+        const tick = (t) => {
+          if (!document.hidden && t - last >= 1000 / FPS) {
+            last = t;
+            frame = (frame + 1) % COUNT;
+            img.src = srcs[frame];
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    })();
+  </script>
 </body>
 </html>

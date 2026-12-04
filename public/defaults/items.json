@@ -1,0 +1,142 @@
+[
+  {
+    "id": "outer-coat",
+    "cat": "outer",
+    "kind": "코트",
+    "name": "카멜 코트",
+    "tolerance": 28,
+    "rev": 4
+  },
+  {
+    "id": "outer-padding",
+    "cat": "outer",
+    "kind": "패딩",
+    "name": "블랙 패딩",
+    "tolerance": 28,
+    "rev": 5
+  },
+  {
+    "id": "outer-jacket",
+    "cat": "outer",
+    "kind": "자켓",
+    "name": "네이비 자켓",
+    "tolerance": 28,
+    "rev": 4
+  },
+  {
+    "id": "top-hoodie",
+    "cat": "top",
+    "kind": "후드티",
+    "name": "그레이 후드티",
+    "tolerance": 28,
+    "rev": 3
+  },
+  {
+    "id": "top-knit",
+    "cat": "top",
+    "kind": "니트",
+    "name": "아이보리 니트",
+    "tolerance": 28,
+    "rev": 3
+  },
+  {
+    "id": "top-sweatshirt",
+    "cat": "top",
+    "kind": "맨투맨",
+    "name": "네이비 맨투맨",
+    "tolerance": 28,
+    "rev": 3
+  },
+  {
+    "id": "bottom-jeans",
+    "cat": "bottom",
+    "kind": "청바지",
+    "name": "블루 청바지",
+    "tolerance": 28,
+    "rev": 2
+  },
+  {
+    "id": "bottom-slacks",
+    "cat": "bottom",
+    "kind": "슬랙스",
+    "name": "차콜 슬랙스",
+    "tolerance": 28,
+    "rev": 2
+  },
+  {
+    "id": "bottom-skirt",
+    "cat": "bottom",
+    "kind": "롱 스커트",
+    "name": "브라운 롱 스커트",
+    "tolerance": 28
+  },
+  {
+    "id": "socks-white",
+    "cat": "socks",
+    "kind": "중목 양말",
+    "name": "화이트 중목 양말",
+    "tolerance": 28,
+    "batch": 2
+  },
+  {
+    "id": "socks-black",
+    "cat": "socks",
+    "kind": "발목 양말",
+    "name": "블랙 발목 양말",
+    "tolerance": 28,
+    "batch": 2
+  },
+  {
+    "id": "socks-gray",
+    "cat": "socks",
+    "kind": "니삭스",
+    "name": "그레이 니삭스",
+    "tolerance": 28,
+    "batch": 2
+  },
+  {
+    "id": "shoes-sneakers",
+    "cat": "shoes",
+    "kind": "스니커즈",
+    "name": "화이트 스니커즈",
+    "tolerance": 28,
+    "rev": 3
+  },
+  {
+    "id": "shoes-loafers",
+    "cat": "shoes",
+    "kind": "로퍼",
+    "name": "브라운 로퍼",
+    "tolerance": 28,
+    "rev": 3
+  },
+  {
+    "id": "shoes-boots",
+    "cat": "shoes",
+    "kind": "부츠",
+    "name": "블랙 부츠",
+    "tolerance": 28,
+    "rev": 3
+  },
+  {
+    "id": "accessory-glasses",
+    "cat": "accessory",
+    "kind": "안경",
+    "name": "검정테 안경",
+    "tolerance": 28
+  },
+  {
+    "id": "accessory-beanie",
+    "cat": "accessory",
+    "kind": "비니",
+    "name": "버건디 비니",
+    "tolerance": 28
+  },
+  {
+    "id": "accessory-crossbag",
+    "cat": "accessory",
+    "kind": "크로스백",
+    "name": "카키 크로스백",
+    "tolerance": 28
+  }
+]

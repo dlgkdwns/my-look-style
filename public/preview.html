@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>나만의 옷 코디 · 디자인 시안 2</title>
+  <!-- 디자인 시안 2 (fititon.app 참고): 본 사이트와 같은 기능·같은 저장 데이터를 쓰고 모양만 다르다. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="preview.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Cpath d='M16 9.5a2.4 2.4 0 1 1 2.4 2.4c-1.3 0-2.4.8-2.4 2.1M16 14 6 22h20Z' fill='none' stroke='%23F2C230' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="preview.html" aria-label="나만의 옷 코디 처음으로">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 8.5a2.6 2.6 0 1 1 2.6 2.6c-1.4 0-2.6.9-2.6 2.3M16 13.4 5 22.5h22Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      나만의 옷 코디
+    </a>
+    <nav class="nav-links" aria-label="바로가기">
+      <a href="#app">피팅룸</a>
+      <a href="#bodyPanel">내 몸</a>
+      <a href="#addPanel">옷 추가</a>
+    </nav>
+    <div class="nav-right">
+      <button type="button" id="wardrobeBtn" aria-haspopup="dialog">옷장 열기</button>
+      <a class="nav-start" href="#app">시작하기</a>
+    </div>
+  </header>
+
+  <!-- 첫 화면: 왼쪽 옷 · 가운데 문구 · 오른쪽 그 옷을 입은 마네킹 -->
+  <section class="hero" aria-labelledby="heroTitle">
+    <figure class="hero-garment">
+      <img src="assets/hero/coat.png" alt="옷장에 걸린 카멜 코트" width="462" height="700">
+      <span class="floor-shadow" aria-hidden="true"></span>
+    </figure>
+
+    <div class="hero-copy">
+      <svg class="hero-arrow" viewBox="0 0 300 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 30C70 6 190 2 284 26"/><path d="M262 12l22 14-26 6"/>
+      </svg>
+      <h1 id="heroTitle">옷을 사기 전에<br>먼저 입어 보는<br><span class="grad">3D 피팅룸</span></h1>
+      <p class="lead">내 키와 몸무게로 만든 마네킹에 옷장 속 옷을 입혀 보세요. 옷 사진 한 장이면 AI가 옷을 만들어 옷장에 걸어 줍니다. 사이즈가 맞는지도 바로 알려 줘요.</p>
+      <a class="cta" href="#app">지금 입혀 보기</a>
+      <p class="fine">가입 필요 없음. 설치 필요 없음. 무료.</p>
+    </div>
+
+    <figure class="hero-model">
+      <img id="heroModel" src="assets/hero/mannequin-back.png" alt="카멜 코트를 입은 마네킹의 뒷모습" width="448" height="900">
+    </figure>
+    <button type="button" class="hero-toggle" id="heroToggle" role="switch" aria-checked="false" aria-label="마네킹 앞모습 보기"></button>
+  </section>
+
+  <main id="app">
+    <!-- 왼쪽: 내 몸 -->
+    <aside class="side left">
+      <section class="panel" id="bodyPanel">
+        <h2><span class="step">1</span>내 몸</h2>
+        <form id="bodyForm">
+          <fieldset class="seg">
+            <legend>성별</legend>
+            <label><input type="radio" name="gender" value="male" checked><span>남성</span></label>
+            <label><input type="radio" name="gender" value="female"><span>여성</span></label>
+          </fieldset>
+          <div class="row tape">
+            <label class="field measure">키
+              <span class="unit-box"><input type="number" name="height" min="130" max="210" step="0.1" required placeholder="173"><span class="unit">cm</span></span>
+            </label>
+            <label class="field measure">몸무게
+              <span class="unit-box"><input type="number" name="weight" min="30" max="200" step="0.1" required placeholder="68"><span class="unit">kg</span></span>
+            </label>
+          </div>
+          <label class="field">발 사이즈 (선택)
+            <select name="foot"></select>
+          </label>
+          <fieldset>
+            <legend>체형 특이사항</legend>
+            <p class="hint">추천 사이즈에만 반영돼요. 마네킹은 성별·키·몸무게로만 바뀝니다.</p>
+            <div class="chips" id="featureList"></div>
+          </fieldset>
+          <label class="field">직접 적기
+            <textarea name="note" rows="3" maxlength="500" placeholder="예) 오른쪽 어깨가 조금 처짐, 종아리가 굵은 편"></textarea>
+          </label>
+          <button type="submit" class="primary wide">저장하고 마네킹에 반영</button>
+          <p class="msg" id="bodyMsg" role="status"></p>
+        </form>
+        <dl class="summary" id="bodySummary" hidden></dl>
+      </section>
+
+      <!-- 입은 옷 목록과 모양 조정 (옷을 입었을 때만 보인다) -->
+      <section class="panel" id="wornPanel" hidden>
+        <h2>입고 있는 옷</h2>
+        <ul id="wornList"></ul>
+        <div id="adjustBox" hidden>
+          <h3>착용 모양 조정</h3>
+          <div class="chips" id="adjustTabs"></div>
+          <div id="adjustControls"></div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- 가운데: 마네킹 (화면 전체를 채운다) -->
+    <section id="stagePanel" aria-label="마네킹">
+      <div class="stage-head">
+        <h2 class="sr-only">마네킹 (나)</h2>
+        <div class="chips switch" id="genderSwitch" role="group" aria-label="마네킹 버전">
+          <button type="button" data-gender="male" aria-pressed="true">남성</button>
+          <button type="button" data-gender="female" aria-pressed="false">여성</button>
+        </div>
+      </div>
+      <div id="stageWrap">
+        <div class="stage-box">
+          <div id="stage"><p class="stage-note">3D 마네킹을 준비하는 중…</p></div>
+          <button type="button" id="fullBtn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            <span class="label">전체화면</span>
+          </button>
+          <p class="msg" id="stageMsg" role="status"></p>
+          <span class="live-chip"><span class="dot" aria-hidden="true"></span>실시간 3D</span>
+          <p class="stage-hint">끌어서 돌리기 · 휠로 확대</p>
+        </div>
+        <div class="stage-foot">
+          <div class="chips view" role="group" aria-label="보는 방향">
+            <button type="button" data-angle="0">앞</button>
+            <button type="button" data-angle="90">왼쪽</button>
+            <button type="button" data-angle="180">뒤</button>
+            <button type="button" data-angle="270">오른쪽</button>
+            <button type="button" id="autoRotate" aria-pressed="false">360° 회전</button>
+          </div>
+          <div class="foot-right">
+            <div class="outer-mode" id="outerMode" role="group" aria-label="겉옷 여밈">
+              <span>겉옷</span>
+              <button type="button" data-closed="false" aria-pressed="true">열기</button>
+              <button type="button" data-closed="true" aria-pressed="false">여밈</button>
+            </div>
+            <button type="button" id="undressAll">모두 벗기</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 오른쪽: 옷 추가 -->
+    <aside class="side right">
+      <section class="panel" id="addPanel">
+        <h2><span class="step">2</span>옷 추가</h2>
+        <p class="hint">사진을 올리면 AI가 종류·색상·핏을 판단해 옷 이미지를 만들어요. 사이즈만 고르면 됩니다.</p>
+
+        <label class="drop" id="drop">
+          <input type="file" id="photo" accept="image/*">
+          <span id="dropText">옷 사진 파일을 끌어오거나 눌러서 선택하세요<br>쇼핑몰에서 이미지를 복사한 뒤 Ctrl+V로 붙여 넣어도 돼요</span>
+        </label>
+
+        <div class="import">
+          <button type="button" id="pasteBtn">복사한 이미지 붙여넣기</button>
+          <div class="url-row">
+            <input type="text" id="imageUrl" maxlength="2000" placeholder="이미지 주소 (https://…)" aria-label="이미지 주소">
+            <button type="button" id="urlBtn">가져오기</button>
+          </div>
+        </div>
+
+        <div class="text-gen">
+          <label class="field" for="descInput">설명으로 만들기 <span class="free">무료</span></label>
+          <div class="url-row">
+            <input type="text" id="descInput" maxlength="120" placeholder="예) 베이지 오버핏 트렌치코트" autocomplete="off">
+            <button type="button" id="descBtn" class="primary">만들기</button>
+          </div>
+          <p class="msg" id="descMsg" role="status"></p>
+          <p class="hint" id="descPrompt"></p>
+          <div class="design-box" id="designBox" hidden>
+            <div class="design-stage">
+              <img id="designImg" alt="설명으로 만든 옷 이미지" hidden>
+              <div class="design-wait" id="designWait"><span class="spinner" aria-hidden="true"></span><span id="designMsg">옷을 디자인하는 중입니다...</span></div>
+            </div>
+            <div class="design-tools">
+              <label class="check"><input type="checkbox" id="designClean" checked> 흰 배경 자동 정리 (워터마크 제거 · 가운데 맞춤)</label>
+              <label class="slider" id="designStrengthBox">배경 정리 강도 <input type="range" id="designStrength" min="10" max="90" value="50"><output id="designStrengthOut">50</output></label>
+              <label class="check"><input type="checkbox" id="designMultiply"> 흰 배경 숨기기(곱하기 합성)</label>
+              <button type="button" id="designCut" disabled>흰 배경 투명하게</button>
+              <button type="button" id="designAgain" disabled>다시 만들기</button>
+            </div>
+            <button type="button" id="designUse" class="primary wide" disabled>이 이미지로 옷 추가하기</button>
+            <p class="hint">입력한 설명이 무료 이미지 서비스(Pollinations.ai)로 전송돼요. 결과는 매번 달라요.</p>
+          </div>
+        </div>
+
+        <div class="analysis" id="analysis" hidden>
+          <div class="ai-pics">
+            <figure>
+              <div class="pic-box"><img id="photoPreview" alt="올린 옷 사진"></div>
+              <figcaption>올린 사진</figcaption>
+            </figure>
+            <figure>
+              <div class="pic-box"><img id="genImage" alt="AI가 만든 옷 이미지" hidden><span id="genWait">만드는 중…</span></div>
+              <figcaption id="genCaption">AI가 만든 옷 이미지</figcaption>
+            </figure>
+          </div>
+          <p class="ai-status" id="aiStatus" role="status"></p>
+          <dl class="ai-facts" id="aiFacts"></dl>
+        </div>
+
+        <label class="field">사이즈
+          <select id="sizePick"></select>
+        </label>
+        <p class="hint" id="sizeHint"></p>
+
+        <details class="info" id="infoBox">
+          <summary>상품 정보 (선택)</summary>
+          <label class="field">상품명
+            <input type="text" id="infoName" maxlength="100" placeholder="예) 와이드 스트레이트 데님 팬츠">
+          </label>
+          <div class="row">
+            <label class="field">가격 (원)
+              <input type="text" id="infoPrice" inputmode="numeric" maxlength="12" placeholder="39900">
+            </label>
+            <label class="field">판매처
+              <input type="text" id="infoStore" maxlength="40" placeholder="무신사">
+            </label>
+          </div>
+          <label class="field">상품 페이지 주소
+            <input type="text" id="infoUrl" maxlength="500" placeholder="https://">
+          </label>
+        </details>
+
+        <details class="info" id="manualBox">
+          <summary>AI 판단 고치기 · 상품 찾기</summary>
+          <div class="chips" id="catPick"></div>
+          <div class="row">
+            <label class="field">종류
+              <select id="kindPick"></select>
+            </label>
+            <label class="field">핏
+              <select id="fitPick"></select>
+            </label>
+          </div>
+          <label class="field">원단 (3D 마네킹의 옷감 질감)
+            <select id="fabricPick"></select>
+          </label>
+          <div class="row">
+            <label class="field">색상
+              <select id="colorPick"></select>
+            </label>
+            <label class="field">추가 검색어 (선택)
+              <input type="text" id="keyword" maxlength="60" placeholder="브랜드, 무늬, 핏 등">
+            </label>
+          </div>
+
+          <button type="button" class="primary" id="searchBtn" aria-expanded="false" aria-controls="shopBox">상품 찾기</button>
+          <div id="shopBox" hidden>
+            <p class="hint shop-query" id="shopQuery"></p>
+            <div class="shop-links" id="shopLinks"></div>
+            <ol class="steps">
+              <li>사이트를 눌러 원하는 옷을 찾으세요.</li>
+              <li>옷 이미지를 우클릭해 <b>이미지 복사</b>를 누르세요.</li>
+              <li>여기로 돌아와 <b>Ctrl+V</b> 또는 위의 붙여넣기 버튼을 누르세요.</li>
+            </ol>
+          </div>
+        </details>
+
+        <p class="msg" id="addMsg" role="status"></p>
+        <button type="button" class="primary wide" id="useMine" disabled>옷장에 담기</button>
+      </section>
+    </aside>
+  </main>
+
+  <!-- 옷장 팝업 -->
+  <dialog id="wardrobe" aria-labelledby="wdTitle">
+    <div class="wd-frame">
+      <div class="wd-head">
+        <h2 id="wdTitle">내 옷장</h2>
+        <div class="wd-tabs" id="wdTabs"></div>
+        <button type="button" id="trashBtn" aria-pressed="false">휴지통</button>
+        <button type="button" id="wdClose" aria-label="옷장 닫기">✕</button>
+      </div>
+      <div class="wd-tabs wd-kinds" id="wdKinds"></div>
+      <p class="wd-hint" id="wdHint"></p>
+      <div class="wd-body">
+        <div class="wd-side left" aria-hidden="true"></div>
+        <div class="wd-space">
+          <div id="wdInside"></div>
+          <div class="wd-door left" aria-hidden="true"></div>
+          <div class="wd-door right" aria-hidden="true"></div>
+        </div>
+        <div class="wd-side right" aria-hidden="true"></div>
+      </div>
+      <p class="wd-msg" id="wdMsg" role="status"></p>
+      <div class="wd-pickbar" id="pickBar" hidden>
+        <label><input type="checkbox" id="pickAll"> 전체 선택</label>
+        <span id="pickCount" role="status"></span>
+        <button type="button" id="toTrash">휴지통으로 보내기</button>
+        <button type="button" id="restorePicked">되돌리기</button>
+        <button type="button" id="deletePicked" class="danger">완전히 삭제</button>
+      </div>
+      <div class="wd-foot">
+        <span id="wdCount" role="status"></span>
+        <button type="button" id="wdUndress">모두 벗기</button>
+        <button type="button" id="wdDone" class="primary">마네킹에서 보기</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/controls/OrbitControls.js": "./vendor/three/OrbitControls.js" } }
+  </script>
+  <script type="module" src="js/app.js"></script>
+  <script>
+    // 첫 화면 오른쪽 마네킹: 스위치로 뒷모습 ↔ 앞모습
+    (() => {
+      const toggle = document.getElementById('heroToggle');
+      const img = document.getElementById('heroModel');
+      const views = {
+        false: ['assets/hero/mannequin-back.png', '카멜 코트를 입은 마네킹의 뒷모습', '마네킹 앞모습 보기'],
+        true: ['assets/hero/mannequin-front.png', '카멜 코트를 입은 마네킹의 앞모습', '마네킹 뒷모습 보기'],
+      };
+      new Image().src = views.true[0];
+      toggle.addEventListener('click', () => {
+        const on = toggle.getAttribute('aria-checked') !== 'true';
+        toggle.setAttribute('aria-checked', String(on));
+        const [src, alt, label] = views[on];
+        img.classList.add('swap');
+        setTimeout(() => { img.src = src; img.alt = alt; img.classList.remove('swap'); }, 160);
+        toggle.setAttribute('aria-label', label);
+      });
+    })();
+  </script>
+</body>
+</html>

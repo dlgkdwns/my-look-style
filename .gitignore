@@ -1,0 +1,4 @@
+.env
+node_modules/
+# Claude Code 작업 설정 (사이트와 무관)
+.claude/

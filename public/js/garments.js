@@ -41,15 +41,20 @@ const PANTS = {
   '와이드 팬츠': { fabric: 'weave', ease: 0.012, leg: [0.056, 0.058], end: 1.0, crease: true },
   '트레이닝 팬츠': { fabric: 'fleece', ease: 0.012, leg: [0.054, 0.024], end: 0.99, cuffRib: true },
   '반바지': { fabric: 'weave', ease: 0.012, leg: [0.054, 0.052], end: 0.47, pockets: true },
+  // 요즘 유행: 허벅지 옆에 덮개 달린 큰 주머니가 있는 넉넉한 카고 팬츠
+  '카고 팬츠': { fabric: 'twill', ease: 0.013, leg: [0.06, 0.054], end: 1.0, pockets: true, cargo: true },
+  // 요즘 유행: 무릎 쪽이 둥글게 휘어 나왔다가 밑단으로 좁아지는 커브드(벌룬) 데님
+  '커브드 팬츠': { fabric: 'denim', ease: 0.011, leg: [0.056, 0.043], curve: 0.014, end: 1.01, stitch: 0xc99a4a, pockets: true },
 };
 const SKIRTS = {
   '미니 스커트': { fabric: 'weave', end: 0.36, flare: 0.2 },
   '롱 스커트': { fabric: 'jersey', end: 0.86, flare: 0.17 },
 };
 
+// 운동화는 실제 코트화·러닝화 형태를 참고해 덧댐 조각·박음질·숨구멍·혀를 붙인다(court / runner).
 const SHOES = {
-  '스니커즈': { sole: 0.028, soleColor: 0xe9e6de, collar: 0.052, pad: 0.008, rough: 0.7, lace: true, fabric: 'weave' },
-  '러닝화': { sole: 0.034, soleColor: 0xf2f2f0, collar: 0.05, pad: 0.009, rough: 0.6, lace: true, fabric: 'jersey' },
+  '스니커즈': { sole: 0.03, soleColor: 0xe9e6de, collar: 0.05, pad: 0.007, rough: 0.6, lace: true, fabric: 'leather', court: true },
+  '러닝화': { sole: 0.038, soleColor: 0xf2f2f0, collar: 0.05, pad: 0.008, rough: 0.6, lace: true, fabric: 'jersey', runner: true },
   '구두': { sole: 0.018, soleColor: 0x1b1613, collar: 0.048, pad: 0.005, rough: 0.22, fabric: 'leather' },
   '로퍼': { sole: 0.017, soleColor: 0x231a14, collar: 0.042, pad: 0.005, rough: 0.35, saddle: true, fabric: 'leather' },
   '부츠': { sole: 0.03, soleColor: 0x1d1a18, collar: 0.06, pad: 0.009, rough: 0.5, shaft: 0.12, fabric: 'leather' },
@@ -782,6 +787,10 @@ function waistAndHem(body, endRatio, diff, adjust) {
   return { waist, hem: waist - (waist - ankle) * ratio };
 }
 
+// 카고 주머니: 중심 방향(바깥 옆에서 앞쪽으로 조금)과 반폭(라디안)
+const CARGO = { turn: 0.72, half: 0.4 };
+const cargoAngle = (sign) => (sign > 0 ? CARGO.turn : Math.PI - CARGO.turn);
+
 function makePants(ctx) {
   const { body, info, spec, diff, adjust, photo, group } = ctx;
   const h = body.height;
@@ -801,6 +810,10 @@ function makePants(ctx) {
     const g = cord(points, radius, closed, 5);
     mesh(spec.stitch ? g : plain(g), stitch, group);
   };
+
+  // 카고 주머니의 높이(가랑이 아래 허벅지)
+  const cargoTop = crotch - 0.035 * h;
+  const cargoBottom = crotch - 0.16 * h;
 
   // 다리 한쪽씩 허리부터 밑단까지 하나의 통으로 만들면 가운데에서 맞닿아 앞·뒤 중심선이 된다.
   const parts = [];
@@ -837,7 +850,9 @@ function makePants(ctx) {
       const y = hem + step * r;
       const radii = hullRadii(s);
       const t = clamp((crotch - y) / (crotch - j.l.ankle[1]), 0, 1);
-      const want = (spec.leg[0] + (spec.leg[1] - spec.leg[0]) * smooth(0.05, 0.85, t)) * h * loose;
+      // curve: 무릎 근처가 둥글게 부푸는 정도(키 대비)
+      const bulge = spec.curve ? spec.curve * Math.sin(Math.PI * clamp(t / 0.95, 0, 1)) ** 1.5 : 0;
+      const want = (spec.leg[0] + (spec.leg[1] - spec.leg[0]) * smooth(0.05, 0.85, t) + bulge) * h * loose;
       const below = 1 - smooth(crotch - 0.05 * h, crotch + 0.015 * h, y);
       return Float64Array.from(radii, (v) => {
         const fitted = v + ease;
@@ -870,6 +885,13 @@ function makePants(ctx) {
         let radius = grid[r][a] + wrinkle;
         if (spec.crease && y < crotch) radius += 0.004 * Math.max(0, Math.abs(Math.sin(angle)) - 0.93) / 0.07;
         if (spec.cuffRib) radius -= 0.004 * (1 - smooth(hem + 0.02 * h, hem + 0.05 * h, y));
+        // 카고 주머니: 허벅지 바깥 옆(조금 앞쪽)에 두툼하게 덧붙인다.
+        if (spec.cargo) {
+          const toward = Math.cos(angle - cargoAngle(sign));
+          const across = smooth(Math.cos(CARGO.half + 0.06), Math.cos(CARGO.half - 0.04), toward);
+          const along = smooth(cargoBottom - 0.008 * h, cargoBottom, y) * (1 - smooth(cargoTop, cargoTop + 0.006 * h, y));
+          radius += 0.0055 * across * along;
+        }
         let x = cx + Math.cos(angle) * radius;
         // 가랑이 아래에서는 두 다리 사이를 띄운다.
         const apart = 0.0006 + 0.007 * (1 - smooth(crotch - 0.07 * h, crotch - 0.005 * h, y));
@@ -903,6 +925,30 @@ function makePants(ctx) {
     addStitch(grow(band[0], 0.0007), 0.0008, true);
     const outer = sign > 0 ? 0 : SEG / 2;
     addStitch(rings.map((r) => [r[outer][0] + sign * 0.0008, r[outer][1], r[outer][2]]));
+    if (spec.cargo) {
+      // 주머니 테두리, 덮개 아랫선, 가운데 주름선을 박음질로 그린다.
+      const rowOf = (y) => clamp(Math.round(((y - hem) / (waist - hem)) * (n - 1)), 0, n - 1);
+      const center = (cargoAngle(sign) / (Math.PI * 2)) * SEG;
+      const span = (CARGO.half / (Math.PI * 2)) * SEG;
+      const at = (a, y) => grow(rings[rowOf(y)], 0.0014)[(Math.round(a) + SEG) % SEG];
+      const top = cargoTop;
+      const bottom = cargoBottom + 0.004 * h;
+      const flap = top - 0.032 * h;
+      const across = (y) => Array.from({ length: 9 }, (_, k) => at(center - span + (2 * span * k) / 8, y));
+      const down = (a) => Array.from({ length: 12 }, (_, k) => at(a, top - ((top - bottom) * k) / 11));
+      addStitch(across(top), 0.001);
+      addStitch(across(flap), 0.0012);
+      addStitch(across(bottom), 0.001);
+      addStitch(down(center - span), 0.001);
+      addStitch(down(center + span), 0.001);
+      const snap = mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.003, 14),
+        new THREE.MeshStandardMaterial({ color: 0x4a4636, metalness: 0.5, roughness: 0.45 }), group);
+      const p = at(center, flap + 0.008 * h);
+      const out = [Math.cos(cargoAngle(sign)), 0, Math.sin(cargoAngle(sign))];
+      snap.position.set(p[0] + out[0] * 0.002, p[1], p[2] + out[2] * 0.002);
+      snap.lookAt(p[0] + out[0], p[1], p[2] + out[2]);
+      snap.rotateX(Math.PI / 2);
+    }
     if (spec.pockets) {
       const front = sign > 0 ? [[3, n - 8], [5, n - 12], [8, n - 16], [12, n - 18]]
         : [[SEG / 2 - 3, n - 8], [SEG / 2 - 5, n - 12], [SEG / 2 - 8, n - 16], [SEG / 2 - 12, n - 18]];
@@ -1060,7 +1106,10 @@ function makeShoe(body, spec, key, photo, adjust, size, product = false) {
   // 앞코와 뒤꿈치는 반원처럼 둥글게 닫는다.
   const roundAt = (t) => {
     const heel = t < 0.17 ? Math.sqrt(Math.max(0, 1 - ((0.17 - t) / 0.17) ** 2)) : 1;
-    const toe = t > 0.66 ? Math.max(0, 1 - ((t - 0.66) / 0.34) ** 2.1) ** 0.62 : 1;
+    // 운동화 앞코는 더 일찍부터 둥글게 좁아진다.
+    const toe = spec.court || spec.runner
+      ? (t > 0.6 ? Math.max(0, 1 - ((t - 0.6) / 0.4) ** 2.4) ** 0.55 : 1)
+      : (t > 0.66 ? Math.max(0, 1 - ((t - 0.66) / 0.34) ** 2.1) ** 0.62 : 1);
     return Math.max(0.05, Math.min(heel, toe));
   };
   const outline = (c, pad) => {
@@ -1072,6 +1121,7 @@ function makeShoe(body, spec, key, photo, adjust, size, product = false) {
   // 윗선: 뒤꿈치에서 발목 구멍까지 높고, 발등을 따라 낮아져 앞코에서 둥글게 닫힌다.
   const collarTop = spec.collar + 0.02;
   let ceiling = Infinity;
+  const sneaker = spec.court || spec.runner;
   const tops = cuts.map((c) => {
     const vamp = Math.min(c.foot + spec.pad, collarTop);
     let top = collarTop + (vamp - collarTop) * smooth(0.28, 0.56, c.t);
@@ -1082,7 +1132,10 @@ function makeShoe(body, spec, key, photo, adjust, size, product = false) {
   const group = new THREE.Group();
   const upperRings = cuts.map((c, k) => {
     const o = outline(c, spec.pad);
-    const height = Math.max(0.006, tops[k] * (spec.straps ? 0.55 + 0.45 * o.round : 0.3 + 0.7 * o.round ** 0.6));
+    // 운동화는 앞코를 낮고 길게 빼 날렵하게 한다.
+    // 운동화는 앞코를 낮고 길게 빼 날렵하게 한다.
+    const sleek = sneaker ? 1 - 0.24 * smooth(0.58, 1, c.t) : 1;
+    const height = Math.max(0.006, tops[k] * sleek * (spec.straps ? 0.55 + 0.45 * o.round : 0.3 + 0.7 * o.round ** 0.6));
     return Array.from({ length: RING + 1 }, (_, i) => {
       const a = (Math.PI * i) / RING;
       const cos = Math.cos(a);
@@ -1095,7 +1148,7 @@ function makeShoe(body, spec, key, photo, adjust, size, product = false) {
     ? spec.straps.map(([a, b]) => upperRings.slice(nearest(a), nearest(b) + 1))
     : [upperRings];
   const material = shoeMaterial(photo, spec.rough, spec.fabric);
-  const addUpper = (rings, vTop) => {
+  const addUpper = (rings, vTop, mat = material) => {
     const m = loft(rings, false);
     const g = geometry(m.pos, m.index);
     const p = g.attributes.position;
@@ -1110,7 +1163,7 @@ function makeShoe(body, spec, key, photo, adjust, size, product = false) {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('front', new THREE.BufferAttribute(new Float32Array(p.count).fill(1), 1));
     g.setAttribute('tile', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
-    group.add(new THREE.Mesh(g, material));
+    group.add(new THREE.Mesh(g, mat));
   };
   const vTop = Math.max(...tops) + (spec.shaft ? spec.shaft * 0.8 : 0);
   pieces.forEach((rings) => addUpper(rings, vTop));
@@ -1139,9 +1192,83 @@ function makeShoe(body, spec, key, photo, adjust, size, product = false) {
       line(Array.from({ length: 13 }, (_, k) => on(t, mid - 12 + k * 2, 0.0014)), 0.0028, leather);
     }
   }
-  if (!spec.straps) {
+  if (!spec.straps && !spec.court && !spec.runner) {
     const seam = trimOf(photo.fabric.clone().multiplyScalar(0.6), 0.7);
     line(Array.from({ length: 19 }, (_, k) => on(0.82 - 0.05 * Math.sin((k / 18) * Math.PI), k * 2, 0.0006)), 0.0009, seam);
+  }
+  // 운동화 덧댐 조각(코트화: 앞코·끈 구멍 띠·뒤꿈치·옆 띠 / 러닝화: 뒤꿈치·끈 구멍 띠·앞코 범퍼)
+  // 실제 운동화처럼 겹쳐 박은 가죽 조각을 갑피 위에 살짝 띄워 붙이고 가장자리를 박음질한다.
+  if (spec.court || spec.runner) {
+    const overlay = material.clone();
+    if (overlay.color) overlay.color = overlay.color.clone().multiplyScalar(spec.runner ? 0.9 : 0.95);
+    const stitchMat = trimOf(photo.fabric.clone().multiplyScalar(photo.fabric.getHSL({}).l > 0.5 ? 0.72 : 1.9), 0.8);
+    // 단면 k의 중심(갑피를 바깥으로 띄울 기준점)
+    const centerOf = (k) => {
+      const ring = upperRings[k];
+      return [0, 1, 2].map((a) => ring.reduce((t, p) => t + p[a], 0) / ring.length);
+    };
+    const push = (p, c, d) => {
+      const v = [p[0] - c[0], (p[1] - c[1]) * 0.6, p[2] - c[2]];
+      const l = Math.hypot(...v) || 1;
+      return [p[0] + (v[0] / l) * d, p[1] + (v[1] / l) * d, p[2] + (v[2] / l) * d];
+    };
+    // 단면 k에서 소수 위치 f(0~RING)의 점
+    const pointAt = (k, f) => {
+      const i = Math.min(RING - 1, Math.max(0, Math.floor(f)));
+      const s = Math.min(1, Math.max(0, f - i));
+      const a = upperRings[k][i];
+      const b = upperRings[k][i + 1];
+      return [0, 1, 2].map((n) => a[n] + (b[n] - a[n]) * s);
+    };
+    const panel = (t0, t1, from, to, d = 0.0012, edges = [true, true, true, true]) => {
+      const k0 = nearest(t0);
+      const k1 = nearest(t1);
+      const N = 14;
+      const rows = [];
+      for (let k = k0; k <= k1; k++) {
+        const c = centerOf(k);
+        const a = from(cuts[k].t);
+        const b = to(cuts[k].t);
+        rows.push(Array.from({ length: N + 1 }, (_, n) => push(pointAt(k, a + ((b - a) * n) / N), c, d)));
+      }
+      if (rows.length < 2) return;
+      addUpper(rows, vTop, overlay);
+      const inset = (pts, toward) => pts.map((p, n) => {
+        const q = toward[n];
+        return [p[0] + (q[0] - p[0]) * 0.18, p[1] + (q[1] - p[1]) * 0.18 + 0.0004, p[2] + (q[2] - p[2]) * 0.18];
+      });
+      // 가장자리에서 조금 안쪽으로 박음질
+      if (edges[0]) line(inset(rows[0], rows[1]), 0.0006, stitchMat);
+      if (edges[1]) line(inset(rows[rows.length - 1], rows[rows.length - 2]), 0.0006, stitchMat);
+      const col = (n, m) => rows.map((r) => [r[n][0] + (r[m][0] - r[n][0]) * 0.12, r[n][1] + (r[m][1] - r[n][1]) * 0.12, r[n][2] + (r[m][2] - r[n][2]) * 0.12]);
+      if (edges[2]) line(col(0, 1), 0.0006, stitchMat);
+      if (edges[3]) line(col(N, N - 1), 0.0006, stitchMat);
+    };
+    const all = () => 0;
+    const end = () => RING;
+    if (spec.court) {
+      panel(0.79, 0.995, all, end, 0.0012, [true, false, false, false]); // 앞코
+      panel(0.36, 0.78, () => mid - 8, () => mid + 8, 0.0016, [true, true, true, true]); // 끈 구멍 띠
+      panel(0.005, 0.25, all, end, 0.0014, [false, true, false, false]); // 뒤꿈치
+      panel(0.2, 0.84, all, () => 6, 0.001, [false, false, false, true]); // 옆 아래 띠
+      panel(0.2, 0.84, () => RING - 6, end, 0.001, [false, false, true, false]);
+      // 앞코 숨구멍(작은 구멍 줄)
+      const holes = [];
+      for (const t of [0.85, 0.89, 0.93]) {
+        for (let f = mid - 9; f <= mid + 9; f += 3) holes.push([t, f + (t === 0.89 ? 1.5 : 0)]);
+      }
+      // (자세를 잡을 때 정점이 함께 옮겨지도록 위치를 정점에 직접 넣는다)
+      const holeMat = trimOf(photo.fabric.clone().multiplyScalar(0.35), 0.9);
+      for (const [t, f] of holes) {
+        const k = nearest(t);
+        const c = centerOf(k);
+        line([push(pointAt(k, f), c, 0.0009), push(pointAt(k, f), c, 0.0014)], 0.0011, holeMat);
+      }
+    } else {
+      panel(0.005, 0.3, all, end, 0.0014, [false, true, false, false]); // 뒤꿈치 받침
+      panel(0.38, 0.76, () => mid - 7, () => mid + 7, 0.0014, [true, true, true, true]); // 끈 구멍 띠
+      panel(0.9, 0.995, all, end, 0.001, [true, false, false, false]); // 앞코 범퍼
+    }
   }
 
   // 높이 y에서 다리 단면의 중심과 반너비
@@ -1164,22 +1291,52 @@ function makeShoe(body, spec, key, photo, adjust, size, product = false) {
   // 낮은 신발: 발목을 감싸는 목 부분과 도톰한 테두리
   if (!spec.shaft && !spec.straps) {
     const [cx, cz, rx, rz] = slice(collarTop);
-    const levels = [[-0.034, 0.012], [-0.02, 0.008], [-0.008, 0.0055], [0.001, 0.0048]];
+    const levels = sneaker
+      ? [[-0.034, 0.009], [-0.02, 0.006], [-0.008, 0.0042], [0.001, 0.0036]]
+      : [[-0.034, 0.012], [-0.02, 0.008], [-0.008, 0.0055], [0.001, 0.0048]];
     const rings = levels.map(([dy, pad]) => Array.from({ length: 37 }, (_, i) => {
       const a = (Math.PI * 2 * i) / 36;
       const forward = Math.max(0, Math.sin(a));
-      // 앞은 낮게, 뒤꿈치는 조금 높게
-      const lift = dy + 0.006 * Math.max(0, -Math.sin(a)) - 0.004 * forward;
+      // 앞은 낮게, 뒤꿈치는 조금 높게 (운동화는 뒤꿈치가 확실히 높고 앞은 혀 쪽으로 깊게 파인다)
+      const lift = sneaker
+        ? dy + 0.009 * Math.max(0, -Math.sin(a)) - 0.007 * forward ** 1.5
+        : dy + 0.006 * Math.max(0, -Math.sin(a)) - 0.004 * forward;
       return [cx + Math.cos(a) * (rx + pad), collarTop + lift, cz + Math.sin(a) * (rz + pad + 0.004 * forward)];
     }));
     addUpper(rings, vTop);
     const lining = new THREE.MeshStandardMaterial({
       color: photo.fabric.clone().multiplyScalar(0.55), roughness: 0.9, side: THREE.DoubleSide,
     });
-    group.add(new THREE.Mesh(cord(rings[3].slice(0, 36), 0.0042), lining));
+    group.add(new THREE.Mesh(cord(rings[3].slice(0, 36), sneaker ? 0.0028 : 0.0042), lining));
     // 발목과 신발 사이의 틈은 안감으로 막는다.
     const insole = loft([rings[2], rings[2].map(([, y]) => [cx, y, cz])]);
     group.add(new THREE.Mesh(geometry(insole.pos, insole.index), lining));
+    // 운동화의 혀(텅): 끈 묶는 곳 뒤에서 발목 앞으로 비스듬히 솟아 테두리 위로 살짝 나온다.
+    if (spec.court || spec.runner) {
+      const k = nearest(0.42);
+      const across = [dir.y, -dir.x]; // 발 너비 방향(xz)
+      const start = Array.from({ length: 15 }, (_, n) => {
+        const [x, y, z] = upperRings[k][mid - 7 + n];
+        return [x, y + 0.0015, z];
+      });
+      const half = Math.hypot(start[14][0] - start[0][0], start[14][2] - start[0][2]) / 2 * 0.85;
+      const front = [cx + dir.x * (rz + 0.006), collarTop + 0.02, cz + dir.y * (rz + 0.006)];
+      const end = Array.from({ length: 15 }, (_, n) => {
+        const s = (n / 14) * 2 - 1;
+        return [front[0] + across[0] * half * s, front[1] - 0.003 * s * s, front[2] + across[1] * half * s];
+      });
+      const rowsT = Array.from({ length: 9 }, (_, r) => {
+        const q = r / 8;
+        const bulge = Math.sin(Math.PI * q) * 0.004;
+        return start.map((p, n) => [
+          p[0] + (end[n][0] - p[0]) * q + dir.x * bulge,
+          p[1] + (end[n][1] - p[1]) * q + bulge * 0.6,
+          p[2] + (end[n][2] - p[2]) * q + dir.y * bulge,
+        ]);
+      });
+      addUpper(rowsT, vTop);
+      group.add(new THREE.Mesh(cord(rowsT[8], 0.0022, false, 6), lining));
+    }
   }
 
   if (spec.shaft) {
@@ -1212,9 +1369,12 @@ function makeShoe(body, spec, key, photo, adjust, size, product = false) {
   }
 
   // 밑창
+  // 러닝화: 뒤꿈치 쪽 쿠션을 두껍게(앞뒤 높이 차) 하고 앞코를 살짝 들어 올린다.
+  // (바닥은 그대로 두고 앞쪽 밑창을 얇게 깎아, 뒤꿈치가 두꺼워 보이게 한다)
+  const drop = (t, y) => (spec.runner && y < -0.004 ? -y * 0.34 * smooth(0.3, 0.95, t) : 0);
   const soleRing = (y, pad) => [
-    ...cuts.map((c) => { const o = outline(c, pad); return world(c.u, o.mid + o.half, y + spring(c.t)); }),
-    ...cuts.slice().reverse().map((c) => { const o = outline(c, pad); return world(c.u, o.mid - o.half, y + spring(c.t)); }),
+    ...cuts.map((c) => { const o = outline(c, pad); return world(c.u, o.mid + o.half, y + spring(c.t) + drop(c.t, y)); }),
+    ...cuts.slice().reverse().map((c) => { const o = outline(c, pad); return world(c.u, o.mid - o.half, y + spring(c.t) + drop(c.t, y)); }),
   ];
   const levels = [
     soleRing(-spec.sole, spec.pad - 0.003), soleRing(-spec.sole * 0.82, spec.pad + 0.003),

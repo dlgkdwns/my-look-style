@@ -31,7 +31,7 @@ const WORDS = [
   // 하의
   ['청바지', 'blue jeans'], ['데님팬츠', 'denim pants'], ['데님', 'denim'], ['슬랙스', 'dress slacks trousers'], ['면바지', 'chino pants'],
   ['와이드 팬츠', 'wide leg pants'], ['와이드팬츠', 'wide leg pants'], ['와이드', 'wide leg'], ['트레이닝 팬츠', 'jogger sweatpants'],
-  ['트레이닝', 'track'], ['조거', 'jogger'], ['카고', 'cargo'], ['반바지', 'shorts'], ['미니스커트', 'mini skirt'], ['롱스커트', 'long skirt'],
+  ['트레이닝', 'track'], ['조거', 'jogger'], ['카고', 'cargo'], ['커브드', 'curved balloon fit'], ['벌룬', 'balloon fit'], ['반바지', 'shorts'], ['미니스커트', 'mini skirt'], ['롱스커트', 'long skirt'],
   ['스커트', 'skirt'], ['치마', 'skirt'], ['팬츠', 'pants'], ['바지', 'pants'],
   // 신발·양말
   ['스니커즈', 'sneakers'], ['운동화', 'sneakers'], ['러닝화', 'running shoes'], ['구두', 'leather dress shoes'], ['로퍼', 'loafers'],

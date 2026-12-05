@@ -64,11 +64,20 @@
     "rev": 2
   },
   {
-    "id": "bottom-skirt",
+    "id": "bottom-cargo",
     "cat": "bottom",
-    "kind": "롱 스커트",
-    "name": "브라운 롱 스커트",
-    "tolerance": 28
+    "kind": "카고 팬츠",
+    "name": "올리브 카고 팬츠",
+    "tolerance": 28,
+    "batch": 3
+  },
+  {
+    "id": "bottom-curved",
+    "cat": "bottom",
+    "kind": "커브드 팬츠",
+    "name": "워싱 커브드 데님",
+    "tolerance": 28,
+    "batch": 3
   },
   {
     "id": "socks-white",
@@ -100,7 +109,7 @@
     "kind": "스니커즈",
     "name": "화이트 스니커즈",
     "tolerance": 28,
-    "rev": 3
+    "rev": 4
   },
   {
     "id": "shoes-loafers",

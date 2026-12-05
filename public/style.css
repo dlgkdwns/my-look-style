@@ -139,16 +139,57 @@ body {
 
 /* ───── 첫 화면 ↔ 피팅룸: 한 번에 하나만 ─────
    첫 화면일 때 피팅룸은 화면 밖에 숨겨 두되 크기는 유지한다. (3D 마네킹이 제 크기로 준비되도록) */
-body.view-home main, body.view-presets main {
+body.view-home main, body.view-presets main, body.view-coordi main {
   position: fixed; top: 92px; left: 0; right: 0;
   visibility: hidden; pointer-events: none;
 }
 body:not(.view-home) .hero { display: none; }
 body:not(.view-presets) .preset-room { display: none; }
-body.view-app main, body.view-home .hero, body.view-presets .preset-room { animation: view-in .35s ease both; }
+body:not(.view-coordi) .coordi-room { display: none; }
+body.view-app main, body.view-home .hero, body.view-presets .preset-room, body.view-coordi .coordi-room { animation: view-in .35s ease both; }
 @keyframes view-in { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) {
-  body.view-app main, body.view-home .hero, body.view-presets .preset-room { animation: none; }
+  body.view-app main, body.view-home .hero, body.view-presets .preset-room, body.view-coordi .coordi-room { animation: none; }
+}
+
+/* ───── 코디 룸: 카테고리별 진열대 ───── */
+.coordi-room { max-width: 1400px; margin: 0 auto; padding: 40px 32px 64px; }
+.coordi-actions { display: flex; flex: none; align-items: center; gap: 14px; }
+.coordi-actions .cta.small { margin-top: 0; display: inline-flex; align-items: center; gap: 8px; }
+.coordi-actions .badge { padding: 1px 8px; border-radius: 999px; background: var(--cream); color: var(--wine); font-size: 13px; font-weight: 800; }
+.ghost-link { color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: none; }
+.ghost-link:hover { color: var(--wine); }
+.shelf { margin-bottom: 26px; }
+.shelf-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.shelf-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.shelf-head span { color: var(--sub); font-size: 13px; font-variant-numeric: tabular-nums; }
+.shelf-row {
+  display: flex; gap: 14px; margin: 0; padding: 6px 4px 14px; list-style: none;
+  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin;
+}
+.shelf-row li { flex: none; scroll-snap-align: start; }
+.rack-item {
+  position: relative; display: flex; flex-direction: column; width: 168px; padding: 0; overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, .7); border-radius: 18px;
+  background: var(--glass); box-shadow: var(--card-shadow); color: var(--ink); text-align: left; cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease;
+}
+.rack-item:hover { transform: translateY(-3px); }
+.rack-item[aria-pressed="true"] { border-color: var(--wine); box-shadow: 0 0 0 2px var(--wine), var(--card-shadow); }
+.rack-pic { display: grid; place-items: center; height: 196px; padding: 12px; background: #fff; }
+.rack-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.rack-name { padding: 10px 12px 2px; overflow: hidden; font-size: 14px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.rack-meta { padding: 0 12px 12px; color: var(--sub); font-size: 12px; }
+.rack-badge {
+  position: absolute; top: 10px; right: 10px; display: none; padding: 2px 9px; border-radius: 999px;
+  background: var(--wine); color: var(--cream); font-size: 12px; font-weight: 700;
+}
+.rack-item[aria-pressed="true"] .rack-badge { display: block; }
+@media (max-width: 640px) {
+  .coordi-room { padding: 28px 16px 48px; }
+  .coordi-room .preset-head { flex-direction: column; align-items: flex-start; }
+  .rack-item { width: 140px; }
+  .rack-pic { height: 164px; }
 }
 
 /* ───── 프리셋 룸 ───── */
@@ -289,8 +330,8 @@ button.danger { border-color: var(--danger); color: var(--danger); }
 /* 칩 */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .chips:empty { display: none; }
-.chips label, .seg label { cursor: pointer; }
-.chips input, .seg input { position: absolute; opacity: 0; pointer-events: none; }
+.chips label { cursor: pointer; }
+.chips input { position: absolute; opacity: 0; pointer-events: none; }
 .chips label span, .chips button {
   display: inline-block; padding: 6px 13px;
   border: 1px solid var(--line); border-radius: 999px; background: var(--paper);
@@ -298,14 +339,9 @@ button.danger { border-color: var(--danger); color: var(--danger); }
 }
 .chips label:hover span { border-color: #c9cad4; }
 .chips input:checked + span, .chips button[aria-pressed="true"] { border-color: var(--wine); background: var(--wine); color: var(--cream); }
-.chips input:focus-visible + span, .seg input:focus-visible + span { outline: 2px solid var(--wine); outline-offset: 2px; }
+.chips input:focus-visible + span { outline: 2px solid var(--wine); outline-offset: 2px; }
 .chips.small { font-size: 12px; }
 
-/* 성별: 회색 바탕 위 두 칸 */
-.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.seg legend { grid-column: 1 / -1; }
-.seg label span { display: block; padding: 9px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); text-align: center; font-weight: 600; color: var(--sub); }
-.seg input:checked + span { border-color: var(--wine); background: var(--wine); color: var(--cream); }
 
 .hint { margin: -6px 0 12px; color: var(--sub); font-size: 12px; }
 .msg { margin: 10px 0 0; color: var(--wine); font-size: 13px; font-weight: 600; }
@@ -345,15 +381,12 @@ button.danger { border-color: var(--danger); color: var(--danger); }
 .stage-note { margin: 0; padding: 80px 24px; color: var(--sub); text-align: center; }
 
 /* 무대 위에 떠 있는 도구들 */
-.chips.switch, .chips.view, #fullBtn, .outer-mode, #undressAll, .live-chip {
+.chips.view, #fullBtn, .outer-mode, #undressAll, .live-chip {
   border: 1px solid rgba(255, 255, 255, .7);
   background: rgba(255, 255, 255, .78);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 20px -10px rgba(30, 37, 50, .3);
   backdrop-filter: blur(10px);
 }
-.chips.switch { display: flex; gap: 2px; margin: 0; padding: 4px; border-radius: 14px; }
-.chips.switch button { padding: 6px 14px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: var(--sub); font-weight: 700; }
-.chips.switch button[aria-pressed="true"] { background: var(--wine); color: var(--cream); }
 /* "원본 이미지" 칩처럼: 지금 화면이 실시간 3D라는 표시 */
 .live-chip {
   position: absolute; top: 16px; left: 50%; z-index: 2; transform: translateX(-50%);
@@ -375,7 +408,7 @@ button.danger { border-color: var(--danger); color: var(--danger); }
 #presetSave:disabled { border-color: rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .78); color: var(--sub); opacity: .75; }
 #presetSave .badge { padding: 0 6px; border-radius: 999px; background: rgba(253, 240, 213, .2); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #presetSave:disabled .badge { background: var(--field); }
-.stage-hint { position: absolute; top: 66px; left: 18px; margin: 0; color: var(--sub); font-size: 12px; pointer-events: none; }
+.stage-hint { position: absolute; top: 24px; left: 18px; margin: 0; color: var(--sub); font-size: 12px; pointer-events: none; }
 .stage-box .msg {
   position: absolute; top: 56px; left: 50%; z-index: 3; transform: translateX(-50%);
   max-width: calc(100% - 64px); margin: 0; padding: 7px 14px; border-radius: 12px;

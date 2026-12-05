@@ -79,11 +79,38 @@ async function morph(base, weights) {
   return out;
 }
 
+// 체형 특이사항 → 마네킹 변형(MakeHuman 변형 데이터와 그 세기)
+// profile.shape에 특이사항 목록을 넘길 때만 쓰인다. (넘기지 않으면 예전과 똑같은 마네킹)
+export const FEATURE_TARGETS = {
+  wideShoulder: { 'measure-shoulder-dist-incr': 0.7, 'torso-vshape-incr': 0.25 },
+  narrowShoulder: { 'measure-shoulder-dist-incr': -0.6, 'measure-shoulder-dist-decr': 0.7, 'torso-vshape-incr': -0.4 },
+  bigChest: { 'universal-male-young-maxmuscle-averageweight': 0.6, 'torso-vshape-incr': 0.35 },
+  belly: { 'stomach-pregnant-incr': 0.6 },
+  bigHip: { 'hip-scale-horiz-incr': 0.55, 'buttocks-volume-incr': 0.6 },
+  thickThigh: { 'l-upperleg-fat-incr': 0.8, 'r-upperleg-fat-incr': 0.8 },
+  longArm: { 'measure-upperarm-length-incr': 0.6, 'measure-lowerarm-length-incr': 0.6 },
+  shortArm: { 'measure-upperarm-length-decr': 0.6, 'measure-lowerarm-length-decr': 0.6 },
+  longLeg: { 'upperlegs-height-incr': 0.6, 'lowerlegs-height-incr': 0.6 },
+  shortLeg: { 'upperlegs-height-decr': 0.6, 'lowerlegs-height-decr': 0.6 },
+  wideFoot: { 'l-foot-scale-horiz-incr': 0.8, 'r-foot-scale-horiz-incr': 0.8 },
+};
+
 function targetWeights(p, weightParam) {
   const g = p.gender === 'female' ? 'female' : 'male';
   const heightParam = clamp((p.height - (g === 'male' ? 172 : 161)) / 25, -1, 1);
   const universal = `universal-${g}-young-`;
   const height = `${g}-young-averagemuscle-averageweight-`;
+  const weights = baseWeights(p, g, heightParam, universal, height, weightParam);
+  for (const feature of p.shape || []) {
+    for (const [name, w] of Object.entries(FEATURE_TARGETS[feature] || {})) {
+      // 기본값에 더하되, 빼는 쪽(음수)으로 0 아래까지 내려가지는 않게 한다.
+      weights[name] = Math.max(0, (weights[name] || 0) + w);
+    }
+  }
+  return weights;
+}
+
+function baseWeights(p, g, heightParam, universal, height, weightParam) {
   return {
     [`asian-${g}-young`]: 1,
     [`${height}minheight`]: -heightParam,

@@ -68,6 +68,7 @@ let examples = {};
 
 // ───────── 1. 신체 정보 ─────────
 const bodyForm = $('#bodyForm');
+const checkedFeatures = () => [...bodyForm.querySelectorAll('input[name="features"]:checked')].map((b) => b.value);
 
 function initBodyForm() {
   options(bodyForm.foot, [['', '선택 안 함'], ...SIZES.shoes.map((s) => [String(parseInt(s, 10)), s])]);
@@ -77,17 +78,31 @@ function initBodyForm() {
       h('span', { textContent: label }))));
 
   $('#featureList').addEventListener('change', (e) => {
-    if (!e.target.checked) return;
-    for (const pair of EXCLUSIVE) {
-      if (!pair.includes(e.target.value)) continue;
-      const other = pair.find((k) => k !== e.target.value);
-      bodyForm.querySelector(`input[value="${other}"]`).checked = false;
+    if (e.target.checked) {
+      for (const pair of EXCLUSIVE) {
+        if (!pair.includes(e.target.value)) continue;
+        const other = pair.find((k) => k !== e.target.value);
+        bodyForm.querySelector(`input[value="${other}"]`).checked = false;
+      }
     }
+    // 누르는 즉시 마네킹 모양과 추천 사이즈(옷의 핏)에 반영한다.
+    if (state.profile) {
+      state.profile.features = checkedFeatures();
+      save('profile', state.profile);
+      renderSummary();
+      renderAddPanel();
+      renderCloset();
+    }
+    renderStage();
   });
 
   const p = state.profile;
   if (!p) return;
-  bodyForm.gender.value = p.gender;
+  // 남성 마네킹만 쓴다. 예전에 여성으로 저장했다면 남성으로 바꿔 둔다.
+  if (p.gender !== 'male') {
+    p.gender = 'male';
+    save('profile', p);
+  }
   bodyForm.height.value = p.height;
   bodyForm.weight.value = p.weight;
   bodyForm.foot.value = p.foot || '';
@@ -101,7 +116,7 @@ bodyForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const data = new FormData(bodyForm);
   state.profile = {
-    gender: data.get('gender'),
+    gender: 'male',
     height: Number(data.get('height')),
     weight: Number(data.get('weight')),
     foot: data.get('foot'),
@@ -109,33 +124,13 @@ bodyForm.addEventListener('submit', (e) => {
     note: data.get('note').trim(),
   };
   save('profile', state.profile);
-  message('#bodyMsg', '저장했습니다. 키와 몸무게가 마네킹에 반영되었어요.');
+  message('#bodyMsg', '저장했습니다. 키·몸무게와 체형 특이사항이 마네킹에 반영되었어요.');
   renderSummary();
   renderAddPanel(true);
   renderCloset();
   renderStage();
 });
 
-// 남녀 마네킹 전환: 저장된 신체 정보가 있으면 성별도 함께 바꾼다.
-function setGender(gender) {
-  bodyForm.gender.value = gender;
-  state.previewGender = gender;
-  if (state.profile) {
-    state.profile.gender = gender;
-    save('profile', state.profile);
-    renderSummary();
-    renderAddPanel(true);
-    renderCloset();
-  }
-  renderStage();
-}
-
-for (const button of document.querySelectorAll('[data-gender]')) {
-  button.onclick = () => setGender(button.dataset.gender);
-}
-bodyForm.addEventListener('change', (e) => {
-  if (e.target.name === 'gender') setGender(e.target.value);
-});
 
 function renderSummary() {
   const p = state.profile;
@@ -676,7 +671,9 @@ async function drawMannequin() {
   if (!viewer) return;
   const mine = ++drawing;
   try {
-    await viewer.update(state.profile || examples[state.previewGender], wornEntries(), { closed: state.outerClosed });
+    // 체형 특이사항(shape)은 마네킹 모양을, features는 추천 사이즈(3D 옷의 조임 정도)를 바꾼다.
+    const base = state.profile || { ...examples[state.previewGender], features: checkedFeatures() };
+    await viewer.update({ ...base, shape: base.features || [] }, wornEntries(), { closed: state.outerClosed });
     if (mine === drawing) message('#stageMsg', state.profile ? '' : '예시 체형이에요. 신체 정보를 저장해 주세요.');
   } catch (err) {
     console.error(err);
@@ -685,10 +682,6 @@ async function drawMannequin() {
 }
 
 function renderStage() {
-  const gender = state.profile?.gender || state.previewGender;
-  for (const button of document.querySelectorAll('[data-gender]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.gender === gender));
-  }
   lastDraw = drawMannequin();
   const worn = wornEntries();
   const rank = Object.keys(CATEGORIES);
@@ -1267,6 +1260,41 @@ function deletePreset(preset, no) {
 }
 addEventListener('hashchange', () => { if (location.hash === '#presets') renderPresets(); });
 
+// ───────── 코디 룸: 옷장의 옷을 카테고리별로 한 줄씩 진열 ─────────
+const rackPics = new Map(); // 옷 id → 사진 주소
+function rackPicture(item) {
+  if (!rackPics.has(item.id)) {
+    rackPics.set(item.id, item.thumb instanceof Blob ? URL.createObjectURL(item.thumb) : state.arts.get(item.id)?.url || '');
+  }
+  return rackPics.get(item.id);
+}
+
+function renderCoordi() {
+  const shelves = $('#coordiShelves');
+  const items = [...state.items.values()].filter((i) => !i.trashedAt);
+  $('#coordiEmpty').hidden = items.length > 0;
+  $('#coordiWorn').textContent = `${wornCount()}벌`;
+  shelves.replaceChildren(...Object.entries(CATEGORIES).map(([cat, info]) => {
+    const list = items.filter((i) => i.cat === cat);
+    if (!list.length) return '';
+    return h('section', { className: 'shelf', 'aria-label': info.label },
+      h('div', { className: 'shelf-head' },
+        h('h2', { textContent: info.label }),
+        h('span', { textContent: `${list.length}벌` })),
+      h('ul', { className: 'shelf-row' }, ...list.map((item) => {
+        const btn = h('button', { type: 'button', className: 'rack-item', title: `${item.name} 입기/벗기` },
+          h('span', { className: 'rack-pic' }, h('img', { src: rackPicture(item), alt: '', loading: 'lazy' })),
+          h('span', { className: 'rack-name', textContent: item.name }),
+          h('span', { className: 'rack-meta', textContent: [item.kind, item.size].filter(Boolean).join(' · ') }),
+          h('span', { className: 'rack-badge', textContent: '착용 중' }));
+        btn.setAttribute('aria-pressed', String(isWorn(item)));
+        btn.onclick = () => { toggleWear(item); renderCoordi(); };
+        return h('li', {}, btn);
+      })));
+  }).filter(Boolean));
+}
+addEventListener('hashchange', () => { if (location.hash === '#coordi') renderCoordi(); });
+
 // ───────── 옷장 팝업 ─────────
 const wardrobe = createWardrobe({
   items: state.items,
@@ -1281,6 +1309,7 @@ const wardrobe = createWardrobe({
 // 옷장의 내용이 바뀌면 열려 있는 옷장을 다시 그린다.
 function renderCloset() {
   wardrobe.refresh();
+  renderCoordi();
 }
 $('#wardrobeBtn').addEventListener('click', wardrobe.open);
 
@@ -1328,6 +1357,7 @@ async function start() {
   renderCloset();
   renderStage();
   renderPresets();
+  renderCoordi();
 }
 
 start();

@@ -20,7 +20,7 @@
     <nav class="nav-links" aria-label="바로가기">
       <a href="#app" data-view="app">피팅룸</a>
       <a href="#bodyPanel">내 몸</a>
-      <a href="#addPanel">옷 추가</a>
+      <a href="#coordi" data-view="coordi">코디 룸</a>
       <a href="#presets" data-view="presets">프리셋 룸</a>
     </nav>
     <div class="nav-right">
@@ -51,6 +51,25 @@
     </figure>
   </section>
 
+  <!-- 코디 룸: 옷장의 옷을 카테고리별로 한 줄씩 진열한다 -->
+  <section class="coordi-room" id="coordi" aria-labelledby="coordiTitle">
+    <div class="preset-head">
+      <div>
+        <h1 id="coordiTitle">코디 룸</h1>
+        <p>옷장의 옷을 종류별로 진열했어요. 옷을 누르면 입히고, 한 번 더 누르면 벗겨요.</p>
+      </div>
+      <div class="coordi-actions">
+        <a class="ghost-link" href="#addPanel">+ 옷 추가</a>
+        <a class="cta small" href="#app">피팅룸에서 보기 <span class="badge" id="coordiWorn">0벌</span></a>
+      </div>
+    </div>
+    <div id="coordiShelves"></div>
+    <div class="preset-empty" id="coordiEmpty" hidden>
+      <p>옷장이 비어 있어요.<br>피팅룸의 <b>옷 추가</b>에서 옷을 담아 보세요.</p>
+      <a class="cta small" href="#addPanel">옷 추가하러 가기</a>
+    </div>
+  </section>
+
   <!-- 프리셋 룸: 피팅룸에서 저장한 코디 세트 (1번부터 최대 20개) -->
   <section class="preset-room" id="presets" aria-labelledby="presetTitle">
     <div class="preset-head">
@@ -73,11 +92,8 @@
       <section class="panel" id="bodyPanel">
         <h2><span class="step">1</span>내 몸</h2>
         <form id="bodyForm">
-          <fieldset class="seg">
-            <legend>성별</legend>
-            <label><input type="radio" name="gender" value="male" checked><span>남성</span></label>
-            <label><input type="radio" name="gender" value="female"><span>여성</span></label>
-          </fieldset>
+          <!-- 나만 쓰는 사이트라 남성 마네킹만 쓴다 -->
+          <input type="hidden" name="gender" value="male">
           <div class="row tape">
             <label class="field measure">키
               <span class="unit-box"><input type="number" name="height" min="130" max="210" step="0.1" required placeholder="173"><span class="unit">cm</span></span>
@@ -91,7 +107,7 @@
           </label>
           <fieldset>
             <legend>체형 특이사항</legend>
-            <p class="hint">추천 사이즈에만 반영돼요. 마네킹은 성별·키·몸무게로만 바뀝니다.</p>
+            <p class="hint">누르면 바로 마네킹 모양과 추천 사이즈(옷의 핏)에 반영돼요.</p>
             <div class="chips" id="featureList"></div>
           </fieldset>
           <label class="field">직접 적기
@@ -119,10 +135,6 @@
     <section id="stagePanel" aria-label="마네킹">
       <div class="stage-head">
         <h2 class="sr-only">마네킹 (나)</h2>
-        <div class="chips switch" id="genderSwitch" role="group" aria-label="마네킹 버전">
-          <button type="button" data-gender="male" aria-pressed="true">남성</button>
-          <button type="button" data-gender="female" aria-pressed="false">여성</button>
-        </div>
       </div>
       <div id="stageWrap">
         <div class="stage-box">
@@ -331,9 +343,9 @@
       const APP = ['#app', '#bodyPanel', '#addPanel'];
       const show = () => {
         const hash = location.hash;
-        const view = APP.includes(hash) ? 'app' : hash === '#presets' ? 'presets' : 'home';
+        const view = APP.includes(hash) ? 'app' : hash === '#presets' ? 'presets' : hash === '#coordi' ? 'coordi' : 'home';
         const app = view === 'app';
-        for (const v of ['home', 'app', 'presets']) document.body.classList.toggle(`view-${v}`, v === view);
+        for (const v of ['home', 'app', 'presets', 'coordi']) document.body.classList.toggle(`view-${v}`, v === view);
         for (const link of document.querySelectorAll('[data-view]')) link.toggleAttribute('aria-current', link.dataset.view === view);
         if (!app) return window.scrollTo(0, 0);
         // 내 몸·옷 추가는 피팅룸으로 넘어간 뒤 그 칸을 보여 준다.

@@ -296,7 +296,7 @@ export function createViewer(container) {
   async function update(profile, worn, { closed = false } = {}) {
     const mine = ++seq;
     const p = profile || DEFAULT_PROFILE;
-    const nextKey = JSON.stringify([p.gender, p.height, p.weight]);
+    const nextKey = JSON.stringify([p.gender, p.height, p.weight, p.shape || []]);
     if (nextKey !== bodyKey) {
       const body = await buildBody(p);
       if (mine !== seq) return;

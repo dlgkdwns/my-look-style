@@ -36,10 +36,25 @@ const chips = (box, entries, current, onPick) => {
   }));
 };
 
+// 마네킹 위에 뜨는 안내(#stageMsg)는 잠시 보여 준 뒤 흐릿하게 사라진다. (오류는 조금 더 오래)
+const FADE_AFTER = 3500;
+const FADE_ERROR_AFTER = 6000;
+const FADE_TIME = 800;
+const fadeTimers = new WeakMap();
 const message = (sel, text, error = false) => {
   const node = $(sel);
+  clearTimeout(fadeTimers.get(node));
+  node.classList.remove('fading');
   node.textContent = text;
   node.classList.toggle('error', error);
+  if (sel !== '#stageMsg' || !text) return;
+  fadeTimers.set(node, setTimeout(() => {
+    node.classList.add('fading');
+    fadeTimers.set(node, setTimeout(() => {
+      node.textContent = '';
+      node.classList.remove('fading', 'error');
+    }, FADE_TIME));
+  }, error ? FADE_ERROR_AFTER : FADE_AFTER));
 };
 
 const state = {
@@ -1154,6 +1169,8 @@ function renderPresetSave() {
   button.title = full ? `프리셋은 ${PRESET_MAX}개까지 저장할 수 있어요. 프리셋 룸에서 하나를 지워 주세요.`
     : !wornCount() ? '옷을 하나 이상 입히면 저장할 수 있어요.' : `지금 코디를 프리셋으로 저장 (${presets.length}/${PRESET_MAX})`;
   $('#presetCountBadge').textContent = `${presets.length}/${PRESET_MAX}`;
+  // 저장할 수 없게 되면(옷을 모두 벗는 등) 이름 입력창도 닫는다.
+  if ($('#presetSave').disabled) $('#presetNameBox').hidden = true;
 }
 
 // 정면 마네킹을 3:4 사진으로 찍는다. 3D 화면을 쓸 수 없으면 사진 없이 저장한다.
@@ -1171,18 +1188,31 @@ async function presetThumb() {
   return out.toDataURL('image/webp', 0.85);
 }
 
-async function savePreset() {
-  const worn = Object.fromEntries(Object.entries(wornEntries()).map(([slot, { item }]) => [slot, item.id]));
-  if (!Object.keys(worn).length) return;
+const currentWorn = () => Object.fromEntries(Object.entries(wornEntries()).map(([slot, { item }]) => [slot, item.id]));
+
+// 저장할 수 있는지 먼저 확인한다. (안 되면 이유를 알려 주고 false)
+function canSavePreset(worn) {
+  if (!Object.keys(worn).length) return false;
   if (presets.length >= PRESET_MAX) {
-    return message('#stageMsg', `프리셋은 ${PRESET_MAX}개까지 저장할 수 있어요. 프리셋 룸에서 하나를 지워 주세요.`, true);
+    message('#stageMsg', `프리셋은 ${PRESET_MAX}개까지 저장할 수 있어요. 프리셋 룸에서 하나를 지워 주세요.`, true);
+    return false;
   }
   const same = presets.findIndex((p) => sameSet(p.worn, worn) && p.closed === state.outerClosed);
-  if (same >= 0) return message('#stageMsg', `같은 코디가 이미 프리셋 ${same + 1}번에 있어요.`);
+  if (same >= 0) {
+    message('#stageMsg', `같은 코디가 이미 ${presets[same].name ? `'${presets[same].name}'(프리셋 ${same + 1}번)` : `프리셋 ${same + 1}번`}에 있어요.`);
+    return false;
+  }
+  return true;
+}
+
+async function savePreset(name) {
+  const worn = currentWorn();
+  if (!canSavePreset(worn)) return;
   const button = $('#presetSave');
   button.disabled = true;
   try {
     const preset = { id: crypto.randomUUID(), savedAt: Date.now(), worn, closed: state.outerClosed, thumb: await presetThumb() };
+    if (name) preset.name = name;
     presets.push(preset);
     try {
       savePresets();
@@ -1190,14 +1220,45 @@ async function savePreset() {
       presets.pop();
       throw new Error('브라우저 저장 공간이 부족해요.');
     }
-    message('#stageMsg', `프리셋 ${presets.length}번으로 저장했어요. 프리셋 룸에서 볼 수 있어요.`);
+    message('#stageMsg', `${name ? `'${name}'(프리셋 ${presets.length}번)` : `프리셋 ${presets.length}번`}으로 저장했어요. 프리셋 룸에서 볼 수 있어요.`);
     renderPresets();
   } catch (err) {
     message('#stageMsg', `프리셋을 저장하지 못했어요: ${err.message}`, true);
   }
   renderPresetSave();
 }
-$('#presetSave').addEventListener('click', savePreset);
+
+// 저장하기 → 이름 입력창(10자 이내)을 띄운다. 이름을 비워 두면 "프리셋 N"으로 저장한다.
+const nameBox = $('#presetNameBox');
+const nameInput = $('#presetName');
+const closeNameBox = () => {
+  nameBox.hidden = true;
+  $('#presetSave').setAttribute('aria-expanded', 'false');
+};
+// 한글 입력 중(조합 중)에는 10자를 넘길 수 있어, 조합이 끝나면 10자로 자른다.
+const countName = (e) => {
+  if (!e?.isComposing && [...nameInput.value].length > 10) nameInput.value = [...nameInput.value].slice(0, 10).join('');
+  $('#presetNameCount').textContent = `${Math.min(10, [...nameInput.value].length)}/10`;
+};
+nameInput.addEventListener('compositionend', countName);
+$('#presetSave').addEventListener('click', () => {
+  if (!nameBox.hidden) return closeNameBox();
+  if (!canSavePreset(currentWorn())) return;
+  nameInput.value = '';
+  countName();
+  nameBox.hidden = false;
+  $('#presetSave').setAttribute('aria-expanded', 'true');
+  nameInput.focus();
+});
+nameInput.addEventListener('input', countName);
+nameInput.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeNameBox(); });
+$('#presetNameCancel').addEventListener('click', closeNameBox);
+nameBox.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = [...nameInput.value.trim()].slice(0, 10).join('');
+  closeNameBox();
+  savePreset(name);
+});
 
 // 프리셋 룸: 저장한 순서대로 1번부터 보여 준다.
 function renderPresets() {
@@ -1220,9 +1281,9 @@ function renderPresets() {
     return h('li', { className: 'preset-card' },
       h('div', { className: 'preset-pic' },
         h('span', { className: 'preset-no', textContent: String(i + 1).padStart(2, '0') }),
-        preset.thumb ? h('img', { src: preset.thumb, alt: `프리셋 ${i + 1}번 코디를 입은 마네킹` }) : h('span', { className: 'preset-nopic', textContent: '사진 없음' })),
+        preset.thumb ? h('img', { src: preset.thumb, alt: `${preset.name || `프리셋 ${i + 1}번`} 코디를 입은 마네킹` }) : h('span', { className: 'preset-nopic', textContent: '사진 없음' })),
       h('div', { className: 'preset-body' },
-        h('h3', { textContent: `프리셋 ${i + 1}` }),
+        h('h3', { textContent: preset.name || `프리셋 ${i + 1}` }),
         h('p', { className: 'preset-meta', textContent: `${date} 저장 · ${slots.length}벌${preset.closed ? ' · 겉옷 여밈' : ''}` }),
         h('ul', { className: 'preset-items' }, ...pieces),
         h('div', { className: 'preset-actions' },

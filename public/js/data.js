@@ -4,7 +4,7 @@
 const kinds = (...names) => Object.fromEntries(names.map((n) => [n, {}]));
 
 export const CATEGORIES = {
-  outer: { label: '겉옷', kinds: kinds('가디건', '후드 집업', '바람막이', '자켓', '코트', '패딩') },
+  outer: { label: '겉옷', kinds: kinds('가디건', '후드 집업', '바람막이', '자켓', '코트', '패딩', '롱 패딩') },
   top: {
     label: '상의',
     kinds: kinds('반팔 티셔츠', '긴팔 티셔츠', '민소매', '카라 티셔츠', '셔츠', '니트', '맨투맨', '후드티'),

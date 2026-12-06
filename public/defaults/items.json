@@ -24,6 +24,22 @@
     "rev": 4
   },
   {
+    "id": "outer-windbreaker",
+    "cat": "outer",
+    "kind": "바람막이",
+    "name": "회색 바람막이",
+    "tolerance": 28,
+    "batch": 4
+  },
+  {
+    "id": "outer-longpadding",
+    "cat": "outer",
+    "kind": "롱 패딩",
+    "name": "화이트 롱패딩",
+    "tolerance": 28,
+    "batch": 4
+  },
+  {
     "id": "top-hoodie",
     "cat": "top",
     "kind": "후드티",

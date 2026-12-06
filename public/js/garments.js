@@ -31,6 +31,8 @@ const OUTERS = {
   '자켓': { fabric: 'weave', ease: 0.026, sleeve: 0.98, cuff: 0.029, length: 1.14, lapel: true, buttons: 2, pockets: true },
   '코트': { fabric: 'wool', ease: 0.034, sleeve: 0.99, cuff: 0.033, length: 1.72, lapel: true, buttons: 3, pockets: true },
   '패딩': { fabric: 'nylon', ease: 0.046, sleeve: 0.98, cuff: 0.03, length: 1.1, rib: true, quilt: true, zipper: true, stand: true },
+  // 무릎 아래까지 내려오는 롱패딩(밑단 시보리 없이 곧게 떨어진다)
+  '롱 패딩': { fabric: 'nylon', ease: 0.05, sleeve: 0.99, cuff: 0.03, length: 2.05, quilt: true, zipper: true, stand: true, pockets: true },
 };
 
 // leg: 다리통 반지름(키 대비) [허벅지, 밑단], end: 허리~발목 중 밑단 위치

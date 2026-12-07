@@ -2,3 +2,7 @@
 node_modules/
 # Claude Code 작업 설정 (사이트와 무관)
 .claude/
+# 무신사 상품 사진으로 만든 개인 옷장용 추가 옷 (쇼핑몰 사진이라 공개 저장소에 올리지 않는다)
+public/closet-extra/
+# 반영 전에 확인하던 미리보기 파일
+public/preview/

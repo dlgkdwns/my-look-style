@@ -1,6 +1,30 @@
 // 옷장에 처음부터 들어 있는 기본 옷: 분류마다 3벌. 목록과 사진은 defaults 폴더에 있다.
 import { recommendSize } from './data.js';
-import { load, save, allItems, putItem } from './store.js';
+import { load, save, allItems, putItem, deleteItem } from './store.js';
+
+// 무신사 상품 사진으로 만든 추가 옷(closet-extra 폴더). 브라우저마다 한 번 넣는다.
+// 쇼핑몰 사진이라 저장소(GitHub)에는 올리지 않으므로, 폴더가 없으면 건너뛴다.
+async function addExtraItems() {
+  if (load('extraItemsAdded', false)) return;
+  const res = await fetch('closet-extra/items.json', { cache: 'no-cache' });
+  if (!res.ok) return;
+  const have = await allItems();
+  const file = async (name) => {
+    const r = await fetch(`closet-extra/${name}`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`추가 옷 사진을 읽지 못했어요: ${name}`);
+    return new Blob([await r.blob()], { type: name.endsWith('.png') ? 'image/png' : 'image/jpeg' });
+  };
+  for (const { file: main, thumbFile, ...item } of await res.json()) {
+    // 같은 옷이 이미 있으면 겹쳐 넣지 않는다.
+    if (have.some((i) => i.id === item.id || (i.name === item.name && i.kind === item.kind))) continue;
+    await putItem({ ...item, blob: await file(main), thumb: await file(thumbFile), createdAt: Date.now() });
+  }
+  save('extraItemsAdded', true);
+}
+
+// 기본 옷에서 뺀 옷(브라운 롱 스커트)
+const RETIRED = ['default-bottom-skirt'];
+const RETIRED_NAMES = ['브라운 롱 스커트'];
 
 // 신체 정보를 저장하기 전에 쓰는 사이즈
 const FALLBACK = { outer: 'M (95)', top: 'M (95)', bottom: '30인치', socks: 'M (245~265)', shoes: '260mm', accessory: 'FREE' };
@@ -26,6 +50,11 @@ export async function addDefaultItems(profile) {
   const res = await fetch('defaults/items.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error('기본 옷 목록을 읽지 못했어요.');
   const list = await res.json();
+  // 기본 옷에서 뺀 옷은 이미 넣은 브라우저의 옷장에서도 지운다.
+  for (const item of await allItems()) {
+    if (RETIRED.includes(item.id) || (item.source === '기본 옷' && RETIRED_NAMES.includes(item.name))) await deleteItem(item.id);
+  }
+  await addExtraItems();
   const have = await allItems();
   await updatePictures(list, have);
   const done = load('defaultsBatch', load('defaultsAdded', false) ? 1 : 0);

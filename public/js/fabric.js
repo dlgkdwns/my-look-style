@@ -147,6 +147,8 @@ const KEYWORDS = [
   [/울|트위드|헤링본|캐시미어|wool|tweed|cashmere|코트/i, 'wool'],
   [/플리스|기모|후드|맨투맨|fleece|sweatshirt|hoodie/i, 'fleece'],
   [/나일론|패딩|바람막이|nylon|puffer|windbreaker/i, 'nylon'],
+  // "티셔츠"·"카라 티"는 "셔츠"보다 먼저 보아 티셔츠 천으로 알아낸다.
+  [/티셔츠|카라\s*티|폴로|t-shirt|polo/i, 'jersey'],
   [/면바지|슬랙스|셔츠|chino|shirt/i, 'weave'], [/면|코튼|티셔츠|cotton|t-shirt/i, 'jersey'],
 ];
 export function guessFabric(text) {

@@ -159,6 +159,16 @@ body.view-app main, body.view-home .hero, body.view-presets .preset-room, body.v
 .coordi-actions .badge { padding: 1px 8px; border-radius: 999px; background: var(--cream); color: var(--wine); font-size: 13px; font-weight: 800; }
 .ghost-link { color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: none; }
 .ghost-link:hover { color: var(--wine); }
+/* 분류·종류 고르기 버튼 (옷장 열기와 같은 모양) */
+.coordi-filter { display: grid; gap: 8px; margin: 0 0 24px; }
+.coordi-filter:empty { display: none; }
+.coordi-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.coordi-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; font-size: 14px; box-shadow: none; }
+.coordi-tabs button .n { color: var(--sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+.coordi-tabs button[aria-pressed="true"] { border-color: var(--wine); background: var(--wine); color: var(--cream); }
+.coordi-tabs button[aria-pressed="true"] .n { color: inherit; opacity: .8; }
+.coordi-tabs.kinds { padding-left: 10px; border-left: 2px solid var(--wine); }
+.coordi-tabs.kinds button { padding: 4px 12px; font-size: 13px; }
 .shelf { margin-bottom: 26px; }
 .shelf-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
 .shelf-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
@@ -213,6 +223,24 @@ body.view-app main, body.view-home .hero, body.view-presets .preset-room, body.v
 }
 .preset-body { display: flex; flex: 1; flex-direction: column; padding: 16px 18px 18px; }
 .preset-body h3 { margin: 0; font-size: 17px; font-weight: 800; }
+/* 프리셋 이름 바꾸기 */
+.preset-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.preset-title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.preset-rename {
+  flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--field); color: var(--sub); font-size: 13px; cursor: pointer;
+}
+.preset-rename:hover { background: var(--wine); color: var(--cream); }
+.preset-rename-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.preset-rename-form input {
+  flex: 1 1 120px; min-width: 0; padding: 6px 10px; border: 1.5px solid var(--wine); border-radius: 10px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700;
+}
+.preset-rename-form input::placeholder { color: #b4b6c2; font-weight: 500; }
+.preset-rename-form .count { color: var(--sub); font-size: 11px; font-variant-numeric: tabular-nums; }
+.preset-rename-form button { padding: 5px 12px; border: 0; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.preset-rename-form .ok { background: var(--wine); color: var(--cream); }
+.preset-rename-form .cancel { background: var(--field); color: var(--ink); }
 .preset-meta { margin: 2px 0 10px; color: var(--sub); font-size: 12px; }
 .preset-items { display: grid; gap: 4px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; }
 .preset-items li { display: flex; gap: 8px; min-width: 0; }

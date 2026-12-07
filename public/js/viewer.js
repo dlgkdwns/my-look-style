@@ -339,7 +339,7 @@ export function createViewer(container) {
     if (top) {
       // 겉옷 안에 입을 때는 후드, 주머니, 긴 소매를 생략한다.
       const tucked = Boolean(belt && bottom);
-      const inner = await make(top, { tucked, ...(outer ? { covered: true, coveredSleeves: true, openOver: !closed } : {}) });
+      const inner = await make(top, { tucked, ...(outer ? { covered: true, coveredSleeves: true, openOver: !closed, outerItem: outer.item } : {}) });
       layers.longSleeve = inner.longSleeve;
       if (outer) layers.innerEase = inner.ease;
     }

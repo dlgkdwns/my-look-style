@@ -497,8 +497,7 @@ function overShoulder(t, at, width, from, to) {
       const x = at(s) + (k * width) / 2;
       const origin = new THREE.Vector3(x, t.pivotY, t.zc).addScaledVector(out, R);
       let r = R - t.hit(origin, out.clone().negate(), R - 0.04);
-      // 높이 솟은 옷깃에는 올라타지 않는다.
-      if (out.y > 0) r = Math.min(r, (t.maxY - t.pivotY) / out.y);
+      // 끈을 어깨 바깥쪽으로 옮겼으므로 높이 제한 없이 옷 표면을 따라 넘긴다. (두툼한 어깨 속에 파묻히지 않게)
       return { x, out, r };
     });
   });
@@ -545,7 +544,8 @@ function crossbag(ctx, t) {
   t.fabric(cord(smoothPath(flap, 40), 0.0024, false, 6), t.cloth('weave', 0.65));
   const clasp = t.add(new THREE.BoxGeometry(0.022, 0.014, 0.006), brass());
   clasp.position.set(x, hipY, z + depth * 0.5 + 0.002);
-  const sx = -Math.abs(j.r.shoulder[0]) * 0.56;
+  // 끈이 목·옷깃 옆이 아니라 어깨 위를 넘어가도록 바깥쪽으로 옮긴다.
+  const sx = -Math.abs(j.r.shoulder[0]) * 0.7;
   const ends = [[x - width * 0.42, hipY + height * 0.46], [x + width * 0.36, hipY + height * 0.42]];
   const wide = 0.019;
   const crest = overShoulder(t, () => sx, wide, 20, 160);

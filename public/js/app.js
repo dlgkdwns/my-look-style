@@ -1260,6 +1260,39 @@ nameBox.addEventListener('submit', (e) => {
   savePreset(name);
 });
 
+// 프리셋 이름 + 이름 바꾸기(✎). 누르면 그 자리에서 10자 이내로 고친다. 비우면 "프리셋 N"으로 돌아간다.
+function presetTitle(preset, i) {
+  const title = h('h3', { className: 'preset-title' },
+    h('span', { textContent: preset.name || `프리셋 ${i + 1}` }),
+    h('button', { type: 'button', className: 'preset-rename', textContent: '✎', title: '이름 바꾸기', 'aria-label': '이름 바꾸기' }));
+  title.querySelector('button').onclick = () => {
+    const input = h('input', { type: 'text', maxLength: 10, placeholder: '10자 이내', value: preset.name || '', 'aria-label': '프리셋 이름' });
+    const count = h('span', { className: 'count' });
+    const fix = (e) => {
+      if (!e?.isComposing && [...input.value].length > 10) input.value = [...input.value].slice(0, 10).join('');
+      count.textContent = `${Math.min(10, [...input.value].length)}/10`;
+    };
+    const form = h('form', { className: 'preset-rename-form' }, input, count,
+      h('button', { type: 'submit', className: 'ok', textContent: '저장' }),
+      h('button', { type: 'button', className: 'cancel', textContent: '취소', onclick: () => form.replaceWith(title) }));
+    input.addEventListener('input', fix);
+    input.addEventListener('compositionend', fix);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') form.replaceWith(title); });
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const name = [...input.value.trim()].slice(0, 10).join('');
+      if (name) preset.name = name; else delete preset.name;
+      savePresets();
+      renderPresets();
+    };
+    fix();
+    title.replaceWith(form);
+    input.focus();
+    input.select();
+  };
+  return title;
+}
+
 // 프리셋 룸: 저장한 순서대로 1번부터 보여 준다.
 function renderPresets() {
   const list = $('#presetList');
@@ -1283,7 +1316,7 @@ function renderPresets() {
         h('span', { className: 'preset-no', textContent: String(i + 1).padStart(2, '0') }),
         preset.thumb ? h('img', { src: preset.thumb, alt: `${preset.name || `프리셋 ${i + 1}번`} 코디를 입은 마네킹` }) : h('span', { className: 'preset-nopic', textContent: '사진 없음' })),
       h('div', { className: 'preset-body' },
-        h('h3', { textContent: preset.name || `프리셋 ${i + 1}` }),
+        presetTitle(preset, i),
         h('p', { className: 'preset-meta', textContent: `${date} 저장 · ${slots.length}벌${preset.closed ? ' · 겉옷 여밈' : ''}` }),
         h('ul', { className: 'preset-items' }, ...pieces),
         h('div', { className: 'preset-actions' },
@@ -1330,13 +1363,49 @@ function rackPicture(item) {
   return rackPics.get(item.id);
 }
 
+// 옷장 열기처럼 분류 → 종류 버튼으로 골라 보기. (#coordiFilter가 있는 페이지에서만)
+const coordiPick = { cat: 'all', kind: 'all' };
+function renderCoordiFilter(items) {
+  const box = $('#coordiFilter');
+  if (!box) return;
+  const chip = (label, count, pressed, onclick) => {
+    const b = h('button', { type: 'button', onclick }, label, h('span', { className: 'n', textContent: count }));
+    b.setAttribute('aria-pressed', String(pressed));
+    return b;
+  };
+  const pickCat = (cat) => () => { Object.assign(coordiPick, { cat, kind: 'all' }); renderCoordi(); };
+  const cats = h('div', { className: 'coordi-tabs', role: 'group', 'aria-label': '옷 분류' },
+    chip('전체', items.length, coordiPick.cat === 'all', pickCat('all')),
+    ...Object.entries(CATEGORIES).map(([cat, info]) =>
+      chip(info.label, items.filter((i) => i.cat === cat).length, coordiPick.cat === cat, pickCat(cat))));
+  const rows = [cats];
+  const info = CATEGORIES[coordiPick.cat];
+  if (info) {
+    const inCat = items.filter((i) => i.cat === coordiPick.cat);
+    // 옷장에 있는 종류만, 분류에 적힌 순서대로
+    const kinds = Object.keys(info.kinds).filter((k) => inCat.some((i) => i.kind === k));
+    for (const k of new Set(inCat.map((i) => i.kind))) if (!kinds.includes(k)) kinds.push(k);
+    const pickKind = (kind) => () => { coordiPick.kind = kind; renderCoordi(); };
+    rows.push(h('div', { className: 'coordi-tabs kinds', role: 'group', 'aria-label': `${info.label} 종류` },
+      chip('모든 종류', inCat.length, coordiPick.kind === 'all', pickKind('all')),
+      ...kinds.map((k) => chip(k, inCat.filter((i) => i.kind === k).length, coordiPick.kind === k, pickKind(k)))));
+  }
+  box.replaceChildren(...rows);
+}
+
 function renderCoordi() {
   const shelves = $('#coordiShelves');
   const items = [...state.items.values()].filter((i) => !i.trashedAt);
   $('#coordiEmpty').hidden = items.length > 0;
   $('#coordiWorn').textContent = `${wornCount()}벌`;
+  // 고른 분류·종류가 옷장에서 사라졌으면 전체로 되돌린다.
+  if (coordiPick.cat !== 'all' && !items.some((i) => i.cat === coordiPick.cat)) Object.assign(coordiPick, { cat: 'all', kind: 'all' });
+  if (coordiPick.kind !== 'all' && !items.some((i) => i.cat === coordiPick.cat && i.kind === coordiPick.kind)) coordiPick.kind = 'all';
+  const filtering = Boolean($('#coordiFilter'));
+  renderCoordiFilter(items);
   shelves.replaceChildren(...Object.entries(CATEGORIES).map(([cat, info]) => {
-    const list = items.filter((i) => i.cat === cat);
+    if (filtering && coordiPick.cat !== 'all' && cat !== coordiPick.cat) return '';
+    const list = items.filter((i) => i.cat === cat && (!filtering || coordiPick.kind === 'all' || i.kind === coordiPick.kind));
     if (!list.length) return '';
     return h('section', { className: 'shelf', 'aria-label': info.label },
       h('div', { className: 'shelf-head' },
@@ -1413,8 +1482,11 @@ async function start() {
     message('#addMsg', '브라우저 저장소를 열 수 없어 옷장을 불러오지 못했어요.', true);
   }
   for (const [slot, id] of Object.entries(state.worn)) {
-    if (state.items.get(id)?.trashedAt) delete state.worn[slot];
+    const item = state.items.get(id);
+    // 옷장을 못 읽었을 때(옷이 하나도 없을 때)는 입은 옷 기록을 지우지 않는다.
+    if (item ? item.trashedAt : state.items.size) delete state.worn[slot];
   }
+  save('worn', state.worn);
   renderCloset();
   renderStage();
   renderPresets();

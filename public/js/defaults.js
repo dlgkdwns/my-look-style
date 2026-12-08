@@ -4,22 +4,43 @@ import { load, save, allItems, putItem, deleteItem } from './store.js';
 
 // 무신사 상품 사진으로 만든 추가 옷(closet-extra 폴더). 브라우저마다 한 번 넣는다.
 // 쇼핑몰 사진이라 저장소(GitHub)에는 올리지 않으므로, 폴더가 없으면 건너뛴다.
+// 나중에 추가한 옷(batch)은 그 묶음만 한 번 더 넣는다. (2: 악세사리 9개)
 async function addExtraItems() {
-  if (load('extraItemsAdded', false)) return;
+  const done = load('extraItemsBatch', load('extraItemsAdded', false) ? 1 : 0);
   const res = await fetch('closet-extra/items.json', { cache: 'no-cache' });
   if (!res.ok) return;
+  const list = await res.json();
+  const latest = Math.max(...list.map((e) => e.batch || 1));
+  if (done >= latest) return;
   const have = await allItems();
   const file = async (name) => {
     const r = await fetch(`closet-extra/${name}`, { cache: 'no-cache' });
     if (!r.ok) throw new Error(`추가 옷 사진을 읽지 못했어요: ${name}`);
     return new Blob([await r.blob()], { type: name.endsWith('.png') ? 'image/png' : 'image/jpeg' });
   };
-  for (const { file: main, thumbFile, ...item } of await res.json()) {
+  for (const { file: main, thumbFile, batch = 1, ...item } of list) {
+    if (batch <= done) continue;
     // 같은 옷이 이미 있으면 겹쳐 넣지 않는다.
     if (have.some((i) => i.id === item.id || (i.name === item.name && i.kind === item.kind))) continue;
     await putItem({ ...item, blob: await file(main), thumb: await file(thumbFile), createdAt: Date.now() });
   }
   save('extraItemsAdded', true);
+  save('extraItemsBatch', latest);
+}
+
+// 옷장에서 뺀 가방(카키 크로스백 · 베이지 토트백). 브라우저마다 한 번만 지운다.
+// (나중에 같은 이름의 옷을 직접 담으면 다시 지우지 않는다)
+const REMOVED_BAGS = [['크로스백', '카키 크로스백'], ['토트백', '베이지 토트백']];
+async function removeBags() {
+  if (load('bagsRemoved', false)) return;
+  const worn = load('worn', {});
+  for (const item of await allItems()) {
+    if (item.cat !== 'accessory' || !REMOVED_BAGS.some(([kind, name]) => item.kind === kind && item.name === name)) continue;
+    await deleteItem(item.id);
+    for (const slot of Object.keys(worn)) if (worn[slot] === item.id) delete worn[slot];
+  }
+  save('worn', worn);
+  save('bagsRemoved', true);
 }
 
 // 기본 옷에서 뺀 옷(브라운 롱 스커트)
@@ -59,7 +80,7 @@ export async function addDefaultItems(profile) {
   await updatePictures(list, have);
   const done = load('defaultsBatch', load('defaultsAdded', false) ? 1 : 0);
   const latest = Math.max(...list.map((e) => e.batch || 1));
-  if (done >= latest) return;
+  if (done >= latest) return removeBags();
   for (const [index, entry] of list.entries()) {
     if ((entry.batch || 1) <= done) continue;
     const id = `default-${entry.id}`;
@@ -83,4 +104,6 @@ export async function addDefaultItems(profile) {
     });
   }
   save('defaultsBatch', latest);
+  // 기본 옷을 넣은 뒤에 지워야, 처음 여는 브라우저에서도 뺀 가방이 남지 않는다.
+  await removeBags();
 }

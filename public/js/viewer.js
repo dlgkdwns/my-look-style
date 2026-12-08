@@ -344,10 +344,13 @@ export function createViewer(container) {
       if (outer) layers.innerEase = inner.ease;
     }
     if (belt) await make(belt);
+    // 넥타이는 셔츠 위, 겉옷 안에 맨다.
+    const tie = entries.find((e) => e.item.kind === '넥타이');
+    if (tie) await make(tie);
     if (outer) layers.longSleeve = (await make(outer)).longSleeve;
     // 벨트는 겉옷 안에 맨다.
     const accessories = entries.filter((e) => e.item.cat === 'accessory');
-    for (const entry of [find('shoes'), ...accessories.filter((e) => e.item.kind !== '벨트')]) {
+    for (const entry of [find('shoes'), ...accessories.filter((e) => e.item.kind !== '벨트' && e.item.kind !== '넥타이')]) {
       if (entry) await make(entry);
     }
     if (mine !== seq) return;

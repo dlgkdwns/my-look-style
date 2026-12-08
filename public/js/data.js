@@ -19,7 +19,7 @@ export const CATEGORIES = {
     label: '악세사리',
     kinds: {
       '볼캡': { part: 'head' }, '비니': { part: 'head' }, '페도라': { part: 'head' },
-      '안경': { part: 'face' }, '선글라스': { part: 'face' }, '머플러': { part: 'neck' }, '목걸이': { part: 'neck' },
+      '안경': { part: 'face' }, '선글라스': { part: 'face' }, '머플러': { part: 'neck' }, '목걸이': { part: 'neck' }, '넥타이': { part: 'tie' },
       '벨트': { part: 'waist' }, '손목시계': { part: 'wrist' },
       '크로스백': { part: 'bag' }, '토트백': { part: 'bag' }, '백팩': { part: 'bag' },
     },

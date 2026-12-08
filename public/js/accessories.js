@@ -352,6 +352,37 @@ function necklace(ctx, t) {
   pendant.position.set(0, low - 0.019, z);
 }
 
+// 넥타이: 셔츠 깃 아래의 매듭에서 가슴 앞 가운데로 내려와 허리띠 바로 위에서 뾰족하게 끝난다.
+// 겉옷보다 먼저 만들어, 셔츠 위·겉옷 안에 놓인다.
+function tie(ctx, t) {
+  const { body, grow } = ctx;
+  const h = t.h;
+  const top = body.joints.neck[1] - 0.006 * h;
+  const knot = top - 0.02 * h;
+  const end = body.joints.waist[1] - 0.02 * h;
+  const tip = end - 0.022 * h;
+  const wide = 0.021 * h * grow; // 가장 넓은 곳의 반폭
+  // 높이마다 반폭: 매듭은 역사다리꼴, 그 아래로 서서히 넓어졌다가 끝에서 뾰족해진다.
+  const halfAt = (y) => {
+    if (y >= knot) return mix(0.009, 0.014, (y - knot) / (top - knot)) * h * grow;
+    if (y >= end) return mix(wide, 0.0085 * h * grow, ((y - end) / (knot - end)) ** 0.8);
+    return wide * clamp((y - tip) / (end - tip), 0, 1);
+  };
+  const rows = Array.from({ length: 41 }, (_, i) => {
+    const y = top + (tip - top) * (i / 40);
+    const half = halfAt(y);
+    // 매듭은 도톰하게, 몸판은 셔츠에 얇게 붙는다.
+    const lift = 0.0035 + (y >= knot ? 0.006 * Math.sin((Math.PI * (y - knot)) / (top - knot)) : 0);
+    return [-1, -0.5, 0, 0.5, 1].map((q) => {
+      const x = q * half;
+      return [x, y, t.depthAt(x, y) + lift + 0.0012 * (1 - q * q)];
+    });
+  });
+  t.fabric(strip(rows), t.cloth('weave'));
+  // 매듭 아래의 조임 선
+  t.add(cord(rows[Math.round(40 * ((top - knot) / (top - tip)))].map(([x, y, z]) => [x, y, z + 0.0006]), 0.0007, false, 5), t.solid(0.7, 0.6));
+}
+
 // ───────── 허리·손목 ─────────
 function belt(ctx, t) {
   const { body, grow } = ctx;
@@ -643,7 +674,7 @@ function backpack(ctx, t) {
 const MAKERS = {
   '볼캡': cap, '비니': beanie, '페도라': fedora,
   '안경': (ctx, t) => eyewear(ctx, t, false), '선글라스': (ctx, t) => eyewear(ctx, t, true),
-  '머플러': muffler, '목걸이': necklace, '벨트': belt, '손목시계': watch,
+  '머플러': muffler, '목걸이': necklace, '넥타이': tie, '벨트': belt, '손목시계': watch,
   '크로스백': crossbag, '토트백': tote, '백팩': backpack,
 };
 

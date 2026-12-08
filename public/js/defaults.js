@@ -4,7 +4,7 @@ import { load, save, allItems, putItem, deleteItem } from './store.js';
 
 // 무신사 상품 사진으로 만든 추가 옷(closet-extra 폴더). 브라우저마다 한 번 넣는다.
 // 쇼핑몰 사진이라 저장소(GitHub)에는 올리지 않으므로, 폴더가 없으면 건너뛴다.
-// 나중에 추가한 옷(batch)은 그 묶음만 한 번 더 넣는다. (2: 악세사리 9개)
+// 나중에 추가한 옷(batch)은 그 묶음만 한 번 더 넣는다. (2: 악세사리 9개 · 3: 면접·직장인·대학생 룩 8개)
 async function addExtraItems() {
   const done = load('extraItemsBatch', load('extraItemsAdded', false) ? 1 : 0);
   const res = await fetch('closet-extra/items.json', { cache: 'no-cache' });

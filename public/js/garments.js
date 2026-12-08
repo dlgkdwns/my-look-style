@@ -1631,6 +1631,10 @@ export async function buildGarment(cat, entry, { rest, body, info, head }, profi
     // 깃은 낮게, 몸에 조금 더 맞게, 주름은 얕게 (패딩처럼 보이지 않게)
     spec = { ...spec, lapel: false, buttons: 0, zipper: true, stand: true, standLow: 0.45, ease: spec.ease * 0.7, smooth: 0.35 };
   }
+  // 야구점퍼(바시티 자켓)는 라펠 대신 낮은 시보리 깃과 단추, 시보리 밑단으로 만든다.
+  if (cat === 'outer' && item.kind === '자켓' && /야구\s*점퍼|바시티|스타디움|varsity/i.test(item.name || '')) {
+    spec = { ...spec, lapel: false, buttons: 5, pockets: false, stand: true, standLow: 0.5, rib: true, length: 1.05, ease: spec.ease * 1.15 };
+  }
   // 겉옷 안에 입은 상의는 겉옷 밑단보다 길지 않게 줄인다.
   if (cat === 'top' && layers.outerItem) {
     const outerSpec = OUTERS[layers.outerItem.kind] || OUTERS['자켓'];

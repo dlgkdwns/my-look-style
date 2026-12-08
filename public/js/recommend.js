@@ -4,6 +4,18 @@ import { CATEGORIES, fitLabel, recommendSize, slotOf } from './data.js';
 import { load, allItems } from './store.js';
 import { cutout, features } from './imaging.js';
 
+// 겉옷을 꼭 입히지 않는다. 상황·날씨·계절·날짜를 보고 겉옷 없이도 되는 날에는 겉옷을 빼기도 한다.
+// 겉옷을 입힐 가능성(0~1). 체감 기온을 알면 기온으로, 모르면 그 날짜의 달로 정한다.
+const MONTH_OUTER = [1, 1, 0.9, 0.6, 0.3, 0, 0, 0, 0.3, 0.65, 0.9, 1]; // 1월 ~ 12월
+function outerChance(date, feels, style) {
+  let chance = feels == null ? MONTH_OUTER[date.getMonth()]
+    : feels < 12 ? 1 : feels < 15 ? 0.85 : feels < 18 ? 0.55 : feels < 21 ? 0.25 : 0;
+  // 운동·야외 활동은 몸에 열이 나 겉옷을 덜 입고, 격식 있는 자리는 자켓까지가 한 벌이다.
+  if (style === 'sporty') chance *= 0.7;
+  if (style === 'formal' || style === 'funeral') chance = 1;
+  return chance;
+}
+
 // 무채색·기본색: 어느 옷과도 잘 어울린다.
 const NEUTRAL = new Set(['블랙', '화이트', '아이보리', '그레이', '차콜', '네이비', '베이지', '브라운', '카키', '블루', '하늘색']);
 
@@ -104,12 +116,17 @@ function colorScore(color, picked) {
   return 0.3;
 }
 
-function pick(theme, pool, used, jitter) {
+function pick(theme, pool, used, jitter, avoid) {
   const picked = [];
   const order = ['outer', 'top', 'bottom', 'shoes', 'socks', ...Object.keys(theme.slots).filter((s) => s.startsWith('accessory:'))];
   for (const slot of order) {
     const kinds = theme.slots[slot];
     if (!kinds) continue;
+    // 겉옷이 꼭 필요하지 않은 날에는 가능성에 따라 겉옷을 뺀다.
+    // 처음 화면(jitter 0)은 가능성이 절반 이상일 때만 입히고, "다른 조합 보기"는 그 가능성대로 뽑는다.
+    if (slot === 'outer' && theme.outerChance !== undefined && theme.outerChance < 1) {
+      if (jitter ? Math.random() >= theme.outerChance : theme.outerChance < 0.5) continue;
+    }
     const options = pool.filter((p) => p.slot === slot && kinds.includes(p.item.kind));
     if (!options.length) continue;
     const scored = options.map((p) => {
@@ -118,6 +135,11 @@ function pick(theme, pool, used, jitter) {
       s += FIT_SCORE[p.fit] ?? 0;
       s += colorScore(p.color, picked);
       s -= (used.get(p.item.id) || 0) * 1.6; // 다른 코디에 이미 쓴 옷은 덜 고른다
+      // 격식 있는 코디에는 야구점퍼·가죽 자켓 같은 캐주얼한 자켓을 쓰지 않고, 정장 옷을 먼저 고른다.
+      if (theme.formal && slot === 'outer' && /야구\s*점퍼|바시티|레더|라이더|가죽/.test(p.item.name || '')) s -= 8;
+      if (theme.formal && /정장/.test(p.item.name || '')) s += 1.5;
+      // "다른 조합 보기": 방금 이 카드에 나온 옷은 덜 고른다. 상의·하의가 가장 먼저 바뀐다.
+      if (avoid?.has(p.item.id)) s -= slot === 'top' || slot === 'bottom' ? 3 : slot === 'outer' || slot === 'shoes' ? 1.5 : 0.5;
       // 특별한 날의 색(예: 블랙데이는 블랙, 빼빼로데이는 브라운)을 더 고른다.
       if (theme.colors && !slot.startsWith('accessory:') && slot !== 'socks' && theme.colors.includes(p.color)) s += theme.colorWeight ?? 1.4;
       // 비·눈 오는 날에는 흰 신발이 쉽게 더러워지니 덜 고른다.
@@ -158,10 +180,11 @@ export function setPickedSeason(key) {
 export const SEASON_NAMES = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 
 // 테마 하나로 코디 하나를 만든다. (옷이 모자라면 빈 카드 정보를 돌려준다)
-function build(theme, pool, used, jitter, profile) {
+function build(theme, pool, used, jitter, profile, avoid) {
   if (theme.unavailable) return { ...theme, picks: [], empty: theme.unavailable, reasons: [] };
-  const picks = theme.preset || pick(theme, pool, used, jitter);
-  const missing = theme.need.filter((slot) => !picks.some((p) => p.slot === slot));
+  const picks = theme.preset || pick(theme, pool, used, jitter, avoid);
+  const optionalOuter = theme.outerChance !== undefined && theme.outerChance < 1;
+  const missing = theme.need.filter((slot) => !(slot === 'outer' && optionalOuter) && !picks.some((p) => p.slot === slot));
   if (missing.length) {
     // 자리는 지키고, 어떤 옷이 없어서 못 골랐는지 알려 준다.
     return { ...theme, picks: [], empty: `옷장에 ${missing.map((s) => CATEGORIES[s]?.label || s).join('·')} 중 어울리는 옷이 없어서 고르지 못했어요. (${theme.lack || '옷을 더 담아 주세요'})`, reasons: [] };
@@ -174,7 +197,8 @@ function build(theme, pool, used, jitter, profile) {
     picks,
     worn: Object.fromEntries(picks.map((p) => [p.slot, p.item.id])),
     closed: theme.closed ?? (theme.id === 'winter' || theme.id === 'office'),
-    reasons: [...(theme.why || []), ...reasons(picks, profile)],
+    reasons: [...(theme.why || []), ...(optionalOuter && theme.slots.outer && !picks.some((p) => p.slot === 'outer')
+      ? ['겉옷 없이도 괜찮은 날이라 겉옷을 뺐어요'] : []), ...reasons(picks, profile)],
   };
 }
 
@@ -204,16 +228,26 @@ function harmony(picks) {
   return s;
 }
 
+// 분위기마다 어떤 때 입기 좋은 코디인지 (추천 룩 옆에 적는다)
+const WHEN = {
+  formal: '면접·발표·결혼식처럼 격식 있는 자리에',
+  smart: '출근이나 모임처럼 단정해야 하는 날에',
+  date: '데이트나 약속이 있는 날에',
+  sporty: '운동·여행 같은 야외 활동을 하는 날에',
+  casual: '편하게 다니는 평소 외출에',
+};
+
 // 1번 카드(AI 추천 코디): 여러 분위기로 한 벌씩 짜 보고, 가장 잘 어울리는 조합을 고른다.
-function aiTheme(pool, jitter, now) {
+function aiTheme(pool, jitter, now, avoid, feels) {
   const season = seasonOf(now);
   let best = null;
-  for (const style of Object.values(STYLES)) {
-    const theme = fitSeason(style, season);
-    const picks = pick(theme, pool, new Map(), jitter);
-    if (theme.need.some((slot) => !picks.some((p) => p.slot === slot))) continue;
+  for (const [key, style] of Object.entries(STYLES)) {
+    if (!WHEN[key]) continue; // 조문 코디처럼 특별한 날에만 입는 옷차림은 뺀다.
+    const theme = fitSeason(style, season, outerChance(now, feels, key));
+    const picks = pick(theme, pool, new Map(), jitter, avoid);
+    if (theme.need.some((slot) => !(slot === 'outer' && theme.outerChance < 1) && !picks.some((p) => p.slot === slot))) continue;
     const score = harmony(picks) + Math.random() * jitter;
-    if (!best || score > best.score) best = { theme, picks, score, style };
+    if (!best || score > best.score) best = { theme, picks, score, style, key };
   }
   const label = { id: 'ai', kind: 'ai', title: 'AI 추천 코디', badge: '✨ 추천 룩' };
   if (!best) {
@@ -223,6 +257,7 @@ function aiTheme(pool, jitter, now) {
     ...best.theme, ...label,
     note: '옷장의 옷을 여러 가지로 조합해 보고 가장 잘 어울리는 코디를 골랐어요',
     preset: best.picks,
+    when: `${WHEN[best.key]} 입기 좋아요`,
     closed: Boolean(best.theme.formal),
     why: [`여러 분위기로 짜 본 조합 중 "${best.style.title}"가 색 조합이 가장 좋았어요`],
   };
@@ -235,9 +270,39 @@ export async function recommend({ jitter = 0, eventDate = '' } = {}) {
   const now = new Date();
   const day = eventDate || nextEventDate(now);
   // 1번: AI 추천 코디 · 2번: 오늘 날짜의 계절 · 3번: 지금 날씨 · 4번: 캘린더 일정
-  const themes = [aiTheme(pool, jitter, now), seasonTheme(now), weatherTheme(weather), eventTheme(day, now)];
+  return { profile, outfits: freshOutfits(pool, jitter, profile, now, weather, day), weather, eventDate: day };
+}
+
+// "다른 조합 보기"의 섞기 규칙.
+// ① 누르면 방금 나온 옷(특히 상의·하의)을 덜 골라 눈에 띄게 바뀐다.
+// ② 한 번 보여 준 룩(겉옷·상의·하의가 같은 조합)은 그 뒤 두 번 누를 동안 다시 나오지 않는다.
+const shownLooks = [[], [], [], []]; // 카드마다 최근에 보여 준 룩 2개
+const lastItems = [null, null, null, null]; // 카드마다 방금 보여 준 옷
+const lookOf = (o) => ['outer', 'top', 'bottom'].map((slot) => o.worn?.[slot] || '').join('|');
+function freshOutfits(pool, jitter, profile, now, weather, day) {
+  const makers = [
+    (avoid) => aiTheme(pool, jitter, now, avoid, weather?.error ? null : weather?.feels),
+    () => seasonTheme(now), () => weatherTheme(weather), () => eventTheme(day, now),
+  ];
   const used = new Map();
-  return { profile, outfits: themes.map((theme) => build(theme, pool, used, jitter, profile)), weather, eventDate: day };
+  return makers.map((make, i) => {
+    const avoid = jitter > 0 ? lastItems[i] : null;
+    let chosen = null;
+    let after = used;
+    // 최근 두 번에 나온 룩이면 다시 짠다. (옷이 모자라 다른 룩이 안 나오면 마지막 것을 쓴다)
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const trial = new Map(used);
+      chosen = build(make(avoid), pool, trial, jitter + attempt * 0.5, profile, avoid);
+      after = trial;
+      if (!jitter || chosen.empty || !shownLooks[i].includes(lookOf(chosen))) break;
+    }
+    for (const [id, n] of after) used.set(id, n);
+    if (!chosen.empty) {
+      shownLooks[i] = [lookOf(chosen), ...shownLooks[i].filter((l) => l !== lookOf(chosen))].slice(0, 2);
+      lastItems[i] = new Set(chosen.picks.map((p) => p.item.id));
+    }
+    return chosen;
+  });
 }
 
 // 일정 목록에서 "입혀 보기"를 누른 날짜의 코디 하나만 만든다.
@@ -331,7 +396,7 @@ const STYLES = {
   },
 };
 // 그날 계절에 맞게 겉옷을 정리한다(여름엔 겉옷 빼기, 겨울엔 두꺼운 겉옷 먼저).
-function fitSeason(theme, season) {
+function fitSeason(theme, season, chance) {
   const slots = { ...theme.slots };
   if (season === 'summer') {
     delete slots.outer;
@@ -343,7 +408,7 @@ function fitSeason(theme, season) {
   }
   if (season === 'winter') slots['accessory:neck'] = [...new Set([...(slots['accessory:neck'] || []), '머플러'])];
   if (season === 'winter' && !theme.formal) slots['accessory:head'] = [...new Set([...(slots['accessory:head'] || []), '비니'])];
-  return { ...theme, slots, need: season === 'winter' ? [...new Set([...theme.need, 'outer'])] : theme.need };
+  return { ...theme, slots, need: season === 'winter' ? [...new Set([...theme.need, 'outer'])] : theme.need, outerChance: chance };
 }
 
 function eventTheme(key, now) {
@@ -354,7 +419,7 @@ function eventTheme(key, now) {
   const title = mine[0]?.title || '';
   const word = STYLE_WORDS.find(([, re]) => re.test(title))?.[0];
   const style = word || special?.style || 'casual';
-  const base = fitSeason(STYLES[style], season);
+  const base = fitSeason(STYLES[style], season, outerChance(date, null, style));
   const label = `${date.getMonth() + 1}월 ${date.getDate()}일`;
   const dday = Math.round((date - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
   const when = dday === 0 ? '오늘' : dday > 0 ? `D-${dday}` : `${-dday}일 전`;
@@ -445,6 +510,8 @@ function seasonTheme(date) {
     ...s,
     id: `season-${key}`,
     kind: 'season',
+    // 오늘 계절이면 오늘 달로, 직접 고른 계절이면 그 계절 한가운데 달로 겉옷을 입힐지 정한다.
+    outerChance: outerChance(chosen ? new Date(2000, { spring: 3, summer: 6, autumn: 9, winter: 0 }[key], 15) : date, null, ''),
     season: key,
     auto: !chosen,
     badge: chosen ? `${s.label} 코디(직접 고름)` : `${day} · ${s.label}(${s.months})`,
@@ -550,12 +617,14 @@ function weatherTheme(w) {
     why.push(`바람이 강해(${Math.round(w.wind)}km/h) 바람막이를 먼저 골랐어요`);
   }
   const need = ['top', 'bottom', 'shoes', ...(band.outer || w.rain ? ['outer'] : [])];
+  // 비가 오지 않으면 체감 기온에 따라 겉옷을 빼기도 한다.
+  const chance = w.rain || w.snow ? 1 : outerChance(new Date(), w.feels, '');
   if (w.rain && !slots.outer) slots.outer = ['바람막이'];
   return {
     id: 'weather', kind: 'weather', title: '오늘 날씨 코디',
     note: `${band.label}${w.rain ? ' · 비' : ''}${w.snow ? ' · 눈' : ''}에 맞춘 코디`,
     badge: `${w.place} ${Math.round(w.temp)}°C · ${w.text}${w.pop != null ? ` · 강수 ${w.pop}%` : ''}`,
-    need, slots, closed: w.feels < 9 || w.rain || w.snow, wet: w.rain || w.snow,
+    need, slots, closed: w.feels < 9 || w.rain || w.snow, wet: w.rain || w.snow, outerChance: chance,
     why, source: w.source, time: w.time,
   };
 }

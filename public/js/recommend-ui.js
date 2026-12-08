@@ -37,6 +37,13 @@ function makeCard(o, n) {
     badge.textContent = o.badge;
     over.append(badge);
   }
+  // 추천 룩 옆에 어떤 때 입기 좋은 코디인지 적는다.
+  if (o.when) {
+    const when = document.createElement('span');
+    when.className = 'rec-when';
+    when.textContent = o.when;
+    over.append(when);
+  }
   // 계절 카드: 자동(오늘) / 봄·여름·가을·겨울 직접 고르기
   if (o.kind === 'season') {
     const box = document.createElement('div');

@@ -1,5 +1,5 @@
 /*
-  나만의 옷 코디 — fititon.app 참고 디자인
+  Codi Studio — fititon.app 참고 디자인
   연보라빛 회색 바탕 위에 반투명 흰 카드를 띄우고, 위에는 떠 있는 알약 메뉴바.
   와인색(버건디) + 크림색이 유일한 포인트이며, 주요 버튼에는 검은 그림자가 딱 떨어지게 붙는다.
 */
@@ -792,6 +792,9 @@ html, body { overflow-x: clip; } /* 첫 화면 장식이 옆으로 삐져나와 
 .rec-badge { display: inline-block; padding: 6px 12px; border-radius: 999px;
   background: #fff; color: var(--ink); font-size: 12px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
 .rec-badge.weather { background: #1e2532; color: #fff; }
+.rec-badge.ai { background: var(--wine); color: var(--cream); }
+/* 추천 룩 옆: 어떤 때 입기 좋은 코디인지 */
+.rec-when { margin-left: 8px; color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.5; }
 .rec-pic .wait.empty { padding: 0 24px; text-align: center; line-height: 1.6; }
 .rec-src { margin: -6px 0 12px; color: var(--sub); font-size: 11px; }
 .rec-wear:disabled { background: #b9bac4; cursor: not-allowed; }

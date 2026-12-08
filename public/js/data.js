@@ -16,7 +16,7 @@ export const CATEGORIES = {
   socks: { label: '양말', kinds: kinds('덧신', '발목 양말', '중목 양말', '니삭스') },
   shoes: { label: '신발', kinds: kinds('스니커즈', '러닝화', '구두', '로퍼', '부츠', '샌들', '슬리퍼') },
   accessory: {
-    label: '악세사리',
+    label: '액세서리',
     kinds: {
       '볼캡': { part: 'head' }, '비니': { part: 'head' }, '페도라': { part: 'head' },
       '안경': { part: 'face' }, '선글라스': { part: 'face' }, '머플러': { part: 'neck' }, '목걸이': { part: 'neck' }, '넥타이': { part: 'tie' },
@@ -113,6 +113,11 @@ export function sizeDiff(cat, size, profile) {
   const d = SIZES[cat].indexOf(size) - SIZES[cat].indexOf(rec);
   return cat === 'bottom' ? d / 2 : d;
 }
+
+// 화면 표시: "작은 편" 같은 평가는 보여 주지 않고, 내 몸에 맞는 사이즈에만 "추천"을 붙인다.
+// (fitLabel은 추천 코디가 옷을 고를 때 안에서만 쓴다)
+export const isRecommended = (cat, size, profile) => Boolean(size) && size === recommendSize(cat, profile);
+export const sizeOptions = (cat, profile) => SIZES[cat].map((s) => [s, isRecommended(cat, s, profile) ? `${s} · 추천` : s]);
 
 export function fitLabel(cat, size, profile) {
   if (!recommendSize(cat, profile)) return '';

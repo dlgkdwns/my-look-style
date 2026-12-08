@@ -181,8 +181,8 @@ export function createWardrobe({ items, arts, isWorn, toolsOf, onToggle, onTrash
     $('#trashBtn').textContent = `🗑 휴지통${gone ? ` (${gone})` : ''}`;
     $('#trashBtn').setAttribute('aria-pressed', String(inTrash()));
     $('#wdHint').textContent = inTrash()
-      ? '휴지통의 옷은 여기에서 "완전히 삭제"해야 없어집니다. 휴지통 버튼을 다시 누르면 옷장으로 돌아가요.'
-      : '옷을 누르면 입고, 다시 누르면 벗습니다. 버릴 옷은 오른쪽 위 네모칸에 체크하세요.';
+      ? '휴지통의 옷은 여기에서 "완전히 삭제"해야 없어져요. 휴지통 버튼을 다시 누르면 옷장으로 돌아가요.'
+      : '옷을 누르면 입고, 다시 누르면 벗어요. 버릴 옷은 오른쪽 위 네모칸에 체크하세요.';
     $('#wdUndress').hidden = inTrash();
 
     const list = visible();

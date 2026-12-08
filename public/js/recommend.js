@@ -128,7 +128,12 @@ function pick(theme, pool, used, jitter, avoid) {
     if (slot === 'outer' && theme.outerChance !== undefined && theme.outerChance < 1) {
       if (jitter ? Math.random() >= theme.outerChance : theme.outerChance < 0.5) continue;
     }
-    const options = pool.filter((p) => p.slot === slot && kinds.includes(p.item.kind));
+    let options = pool.filter((p) => p.slot === slot && kinds.includes(p.item.kind));
+    // 비·눈 오는 날에는 쉽게 더러워지는 밝은 신발을 뺀다. (다른 신발이 있을 때)
+    if (slot === 'shoes' && theme.wet) {
+      const dark = options.filter((p) => !['화이트', '아이보리', '베이지'].includes(p.color));
+      if (dark.length) options = dark;
+    }
     if (!options.length) continue;
     const scored = options.map((p) => {
       // 특별한 날(colorFirst)은 옷 종류 순서보다 그날의 색을 더 크게 본다.
@@ -143,8 +148,6 @@ function pick(theme, pool, used, jitter, avoid) {
       if (avoid?.has(p.item.id)) s -= slot === 'top' || slot === 'bottom' ? 3 : slot === 'outer' || slot === 'shoes' ? 1.5 : 0.5;
       // 특별한 날의 색(예: 블랙데이는 블랙, 빼빼로데이는 브라운)을 더 고른다.
       if (theme.colors && !slot.startsWith('accessory:') && slot !== 'socks' && theme.colors.includes(p.color)) s += theme.colorWeight ?? 1.4;
-      // 비·눈 오는 날에는 흰 신발이 쉽게 더러워지니 덜 고른다.
-      if (slot === 'shoes' && theme.wet && ['화이트', '아이보리', '베이지'].includes(p.color)) s -= 1.8;
       // 양말은 신발 색에 맞춘다.
       if (slot === 'socks') {
         const shoe = picked.find((x) => x.slot === 'shoes');
@@ -193,14 +196,18 @@ function build(theme, pool, used, jitter, profile, avoid) {
   for (const p of picks) used.set(p.item.id, (used.get(p.item.id) || 0) + 1);
   const order = Object.keys(CATEGORIES);
   picks.sort((a, b) => order.indexOf(a.item.cat) - order.indexOf(b.item.cat));
+  // 특별한 날 설명이 말한 색을 실제로 고르지 못했으면 색 이야기를 뺀다.
+  const named = COLOR_WORDS.filter(([word]) => theme.special && theme.note.includes(word)).map(([, color]) => color);
+  const note = named.length && !picks.some((p) => named.includes(p.color)) ? `${theme.special}에 어울리게 골랐어요` : theme.note;
   return {
     ...theme,
+    note,
     picks,
     worn: Object.fromEntries(picks.map((p) => [p.slot, p.item.id])),
     closed: theme.closed ?? (theme.id === 'winter' || theme.id === 'office'),
     // 겉옷을 뺀 코디에는 "겉옷을 골랐어요"라는 설명을 남기지 않는다.
     reasons: [...(theme.why || []).filter((line) => picks.some((p) => p.slot === 'outer') || !/겉옷을 골랐어요/.test(line)), ...(optionalOuter && theme.slots.outer && !picks.some((p) => p.slot === 'outer')
-      ? [theme.bare ? '세 번에 한 번은 겉옷을 벗은 모습으로 보여 드려요' : '겉옷 없이도 괜찮은 날이라 겉옷을 뺐어요'] : []), ...reasons(picks, profile)],
+      ? [theme.bare ? '실내에서 입기 좋게 겉옷 없이 골랐어요' : '겉옷 없이도 괜찮은 날이라 겉옷을 뺐어요'] : []), ...reasons(picks, profile)],
   };
 }
 
@@ -314,6 +321,13 @@ function freshOutfits(pool, jitter, profile, now, weather, day) {
   });
 }
 
+// 날씨 지역을 바꿨을 때 날씨 코디 하나만 만든다.
+export async function weatherOutfit() {
+  const profile = load('profile', null);
+  const [pool, weather] = await Promise.all([prepare(profile), getWeather().catch((err) => ({ error: err.message }))]);
+  return build(weatherTheme(weather), pool, new Map(), 0, profile);
+}
+
 // 일정 목록에서 "입혀 보기"를 누른 날짜의 코디 하나만 만든다.
 export async function eventOutfit(dateKey) {
   const profile = load('profile', null);
@@ -327,6 +341,8 @@ export const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad
 const parseKey = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 
 // 해마다 같은 날인 특별한 날(양력). style: 코디 분위기, colors: 더 고를 색
+// 설명 문구 속 색 이름 → 옷의 색
+const COLOR_WORDS = [['버건디', '버건디'], ['빨강', '레드'], ['초록', '그린'], ['브라운', '브라운'], ['초코', '브라운'], ['블랙', '블랙'], ['베이지', '베이지']];
 export const SPECIAL_DAYS = {
   '01-01': { name: '새해 첫날', style: 'smart', colors: ['화이트', '아이보리', '네이비'], note: '새해를 깔끔하고 산뜻하게' },
   '02-14': { name: '발렌타인데이', style: 'date', colors: ['버건디', '레드', '브라운', '베이지'], note: '초콜릿 같은 따뜻한 색으로 데이트 코디' },
@@ -435,7 +451,8 @@ function eventTheme(key, now) {
   const name = title || special?.name || '일정 없음';
   const why = [];
   if (title) why.push(`"${title}" 일정이라 ${STYLES[style].title.replace(' 코디', '')}으로 골랐어요`);
-  if (special) why.push(`${special.name}: ${special.note}`);
+  // 특별한 날 설명은 카드 제목 아래에 한 번만 적는다. (일정 제목이 있을 때만 이유에 남긴다)
+  if (special && word) why.push(`${special.name}이기도 해요`);
   if (!title && !special) why.push('이날은 일정이 없어 편한 데일리 코디로 골랐어요. 캘린더에 일정을 적어 보세요');
   return {
     ...base,
@@ -444,6 +461,7 @@ function eventTheme(key, now) {
     colorWeight: word ? base.colorWeight : special?.colorWeight ?? base.colorWeight,
     colorFirst: !word && Boolean(special),
     id: 'event', kind: 'event', date: key,
+    special: special && !word ? special.name : '',
     title: `${name} · ${STYLES[style].title}`,
     note: special && !word ? special.note : STYLES[style].note,
     badge: `📅 ${label} ${name} (${when})`,
@@ -594,6 +612,7 @@ const BANDS = [
   { from: 12, label: '쌀쌀한 날씨', outer: true, slots: { outer: ['바람막이', '자켓', '가디건', '후드 집업'], top: ['맨투맨', '긴팔 티셔츠', '셔츠'], bottom: ['청바지', '면바지', '카고 팬츠'], shoes: ['스니커즈', '러닝화'], socks: ['중목 양말'] } },
   { from: 9, label: '꽤 쌀쌀한 날씨', outer: true, slots: { outer: ['자켓', '바람막이', '코트'], top: ['니트', '맨투맨'], bottom: ['슬랙스', '청바지', '와이드 팬츠'], shoes: ['스니커즈', '로퍼', '부츠'], socks: ['중목 양말'] } },
   { from: 5, label: '추운 날씨', outer: true, slots: { outer: ['코트', '패딩'], top: ['니트', '후드티'], bottom: ['청바지', '와이드 팬츠', '슬랙스'], shoes: ['부츠', '스니커즈'], socks: ['중목 양말', '니삭스'], 'accessory:neck': ['머플러'] } },
+  { from: 0, label: '매우 추운 날씨', outer: true, slots: { outer: ['롱 패딩', '패딩'], top: ['니트', '후드티'], bottom: ['와이드 팬츠', '청바지', '카고 팬츠'], shoes: ['부츠', '스니커즈'], socks: ['니삭스', '중목 양말'], 'accessory:neck': ['머플러'], 'accessory:head': ['비니'] } },
   { from: -99, label: '한파', outer: true, slots: { outer: ['롱 패딩', '패딩'], top: ['니트', '후드티'], bottom: ['와이드 팬츠', '청바지', '카고 팬츠'], shoes: ['부츠', '스니커즈'], socks: ['니삭스', '중목 양말'], 'accessory:neck': ['머플러'], 'accessory:head': ['비니'] } },
 ];
 const ahead = (list, ...first) => [...first.filter((k) => list?.includes(k)), ...(list || []).filter((k) => !first.includes(k))];
@@ -603,7 +622,7 @@ function weatherTheme(w) {
     return { id: 'weather', kind: 'weather', title: '오늘 날씨 코디', note: '실시간 날씨에 맞춘 코디', badge: '날씨 정보 없음',
       unavailable: '날씨를 가져오지 못했어요. 인터넷 연결을 확인하고 "다른 조합 보기"를 눌러 주세요.' };
   }
-  const band = BANDS.find((b) => w.feels >= b.from);
+  const band = BANDS.find((b) => Math.round(w.feels) >= b.from);
   const slots = Object.fromEntries(Object.entries(band.slots).map(([k, v]) => [k, [...v]]));
   // 받침이 있으면 '이라', 없으면 '라' (흐림이라 / 비라)
   const last = w.text.charCodeAt(w.text.length - 1) - 0xac00;
@@ -618,7 +637,8 @@ function weatherTheme(w) {
     // 비 오는 날: 젖어도 되는 나일론 겉옷(따뜻하면 바람막이, 추우면 패딩)을 울 코트보다 먼저
     const dry = w.feels >= 12 ? ['바람막이'] : ['패딩', '롱 패딩', '바람막이'];
     slots.outer = [...dry, ...(slots.outer || []).filter((k) => !dry.includes(k))];
-    slots.shoes = ahead((slots.shoes || []).filter((k) => !['로퍼', '구두', '샌들'].includes(k)), '부츠', '러닝화', '스니커즈');
+    // 기온이 높아도 부츠를 후보에 넣어, 어두운 운동화가 없을 때 흰 운동화를 신지 않게 한다.
+    slots.shoes = ahead([...new Set([...(slots.shoes || []).filter((k) => !['로퍼', '구두', '샌들'].includes(k)), '부츠'])], '부츠', '러닝화', '스니커즈');
     why.push(`비 소식(강수확률 ${w.pop ?? '-'}%)이 있어 젖어도 괜찮은 겉옷과 신발로 골랐어요`);
   }
   if (w.wind >= 25 && slots.outer) {

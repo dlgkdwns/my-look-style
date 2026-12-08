@@ -1,8 +1,9 @@
 // 첫 화면 아래 '추천 코디' 구역: 카드 4장(AI 추천 코디 · 계절 · 오늘 날씨 · 캘린더 일정)을 그린다.
 import {
   recommend, outfitShot, weatherPlace, setWeatherPlace, seasonOf, setPickedSeason, SEASON_NAMES,
-  eventOutfit, dateKey, loadEvents, addEvent, removeEvent, specialOf, eventsOn,
+  eventOutfit, weatherOutfit, dateKey, loadEvents, addEvent, removeEvent, specialOf, eventsOn,
 } from './recommend.js';
+import { closetReady } from './defaults.js';
 import { CATEGORIES } from './data.js';
 const $ = (s) => document.querySelector(s);
 const thumbs = new Map();
@@ -248,11 +249,26 @@ async function render(jitter = 0) {
   // 4번 캘린더 카드는 다른 카드와 겹쳐도 그날에 맞는 옷을 그대로 고른다.
   outfits[3] = await eventOutfit(selected);
   const cards = outfits.map((o, n) => makeCard(o, n));
+  weatherCard = cards[2];
   eventCard = cards[3];
   $('#recList').replaceChildren(...cards.map((c) => c.item));
   for (const card of cards) await shoot(card, () => mine === round);
 }
 $('#recShuffle').onclick = () => render(2.5);
+
+// 날씨 지역을 바꾸면 날씨 카드만 다시 그린다. (다른 카드에서 고른 조합은 그대로 둔다)
+let weatherCard = null;
+let weatherRound = 0;
+async function redrawWeather() {
+  if (!weatherCard) return render();
+  const mine = ++weatherRound;
+  const o = await weatherOutfit();
+  if (mine !== weatherRound) return;
+  const fresh = makeCard(o, 2);
+  weatherCard.item.replaceWith(fresh.item);
+  weatherCard = fresh;
+  await shoot(fresh, () => mine === weatherRound);
+}
 // 날씨 지역: 시·도별 대표 도시. "내 위치로"는 브라우저가 허락을 받은 뒤 지금 위치를 쓴다.
 const REGIONS = [
   ['서울', 37.5665, 126.978], ['부산', 35.1796, 129.0756], ['대구', 35.8714, 128.6014], ['인천', 37.4563, 126.7052],
@@ -275,7 +291,7 @@ region.onchange = () => {
   const r = REGIONS.find(([name]) => name === region.value);
   if (!r) return;
   setWeatherPlace({ name: r[0], lat: r[1], lon: r[2] });
-  render();
+  redrawWeather();
 };
 $('#recHere').onclick = () => {
   if (!navigator.geolocation) return alert('이 브라우저는 위치를 알 수 없어요.');
@@ -284,7 +300,7 @@ $('#recHere').onclick = () => {
     const lon = +pos.coords.longitude.toFixed(3);
     setWeatherPlace({ name: `내 위치(${await placeName(lat, lon)})`, lat, lon });
     fillRegions();
-    render();
+    redrawWeather();
   }, () => alert('위치를 가져오지 못했어요. 목록에서 지역을 골라 주세요.'), { timeout: 10000 });
 };
 // 좌표의 지역 이름(예: 서울 중구). 이름을 못 받으면 목록에서 가장 가까운 도시 이름을 쓴다.
@@ -308,4 +324,6 @@ async function placeName(lat, lon) {
   render();
 })();
 $('#agendaClose').onclick = () => { $('#agenda').hidden = true; };
-render();
+// 옷장 준비가 끝난 뒤에 그린다. 준비가 오래 걸리거나 실패해도 20초 뒤에는 그린다.
+$('#recList').replaceChildren(Object.assign(document.createElement('li'), { className: 'rec-loading', textContent: '옷장을 준비하는 중이에요…' }));
+Promise.race([closetReady, new Promise((resolve) => setTimeout(resolve, 20000))]).then(() => render());

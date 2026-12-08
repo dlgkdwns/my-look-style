@@ -82,7 +82,7 @@ body {
 .hero-arrow { display: block; width: 280px; margin: 0 auto -6px; color: var(--ink); transform: translateX(-20px); }
 .hero h1 {
   margin: 0;
-  font-size: clamp(40px, 4.4vw, 72px);
+  font-size: clamp(40px, 4.4vw, 60px); /* 큰 화면에서 첫 줄이 넘치지 않게 */
   font-weight: 800;
   line-height: 1.22;
   letter-spacing: -.035em;
@@ -758,7 +758,7 @@ html, body { overflow-x: clip; } /* 첫 화면 장식이 옆으로 삐져나와 
 .rec-seasons { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.75); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
 .rec-seasons button { padding: 5px 11px; border: 0; border-radius: 999px; background: transparent; color: var(--sub); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .rec-seasons button[aria-pressed="true"] { background: var(--wine); color: var(--cream); }
-.rec-seasons button.today::after { content: '•'; margin-left: 3px; color: currentColor; }
+.rec-seasons button.today::after { content: '오늘'; margin-left: 3px; font-size: 9px; vertical-align: super; opacity: .8; }
 .rec-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(255,255,255,.6); border-radius: 24px;
   background: var(--glass); box-shadow: var(--card-shadow); }
 .rec-pic { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4;
@@ -849,3 +849,22 @@ html, body { overflow-x: clip; } /* 첫 화면 장식이 옆으로 삐져나와 
 /* 첫 화면 제목: 좁은 화면에서만 "가진 옷도," 뒤에서 줄을 바꾼다. */
 .narrow-break { display: none; }
 @media (max-width: 720px) { .narrow-break { display: inline; } }
+/* ───── QA 수정 ───── */
+.nav-links a { white-space: nowrap; }
+.rec-loading { grid-column: 1 / -1; padding: 48px 16px; color: var(--sub); text-align: center; }
+/* 달력은 카드를 밀어내지 않고 위에 겹쳐 띄운다. */
+.rec-over { position: relative; }
+.rec-over .mini-cal { position: absolute; top: 100%; left: 0; z-index: 6; box-shadow: 0 12px 32px rgba(30,37,50,.22); }
+.wd-item { word-break: keep-all; }
+.undo-body { padding: 3px 10px; border-radius: 999px; font-size: 12px; }
+@media (max-width: 1100px) {
+  .nav-links a { padding: 12px 2px; }
+}
+@media (max-width: 720px) {
+  .topbar { padding-right: 10px; }
+  .nav-links { gap: 10px; }
+  .nav-links a { font-size: 13px; letter-spacing: -.03em; }
+  .nav-right { gap: 8px; }
+  /* 저장하기 버튼이 마네킹 머리를 가리지 않게 왼쪽 위로 */
+  #presetSave { top: 14px; left: 14px; right: auto; }
+}

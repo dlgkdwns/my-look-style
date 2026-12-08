@@ -1,4 +1,4 @@
-import { CATEGORIES, SIZES, FEATURES, EXCLUSIVE, bmiOf, recommendSize, fitLabel, slotOf } from './data.js';
+import { CATEGORIES, SIZES, FEATURES, EXCLUSIVE, bmiOf, recommendSize, isRecommended, sizeOptions, slotOf } from './data.js';
 import { PALETTE, cutout, features, shrink, whitenBackground } from './imaging.js';
 import { FABRIC_NAMES, guessFabric } from './fabric.js';
 import { load, save, allItems, putItem, deleteItem } from './store.js';
@@ -41,6 +41,9 @@ const FADE_AFTER = 3500;
 const FADE_ERROR_AFTER = 6000;
 const FADE_TIME = 800;
 const fadeTimers = new WeakMap();
+// 받침에 따라 조사를 고른다.
+const jong = (word) => { const c = word.charCodeAt(word.length - 1) - 0xac00; return c >= 0 && c < 11172 ? c % 28 : 0; };
+const ro = (word) => (jong(word) && jong(word) !== 8 ? '으로' : '로'); // 8: ㄹ 받침
 const message = (sel, text, error = false) => {
   const node = $(sel);
   clearTimeout(fadeTimers.get(node));
@@ -127,6 +130,9 @@ function initBodyForm() {
   }
 }
 
+// 값을 고치거나 입력이 거부되면 이전 "저장했어요" 문구를 지운다.
+bodyForm.addEventListener('input', () => message('#bodyMsg', ''));
+bodyForm.addEventListener('invalid', () => message('#bodyMsg', ''), true);
 bodyForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const data = new FormData(bodyForm);
@@ -139,7 +145,10 @@ bodyForm.addEventListener('submit', (e) => {
     note: data.get('note').trim(),
   };
   save('profile', state.profile);
-  message('#bodyMsg', '저장했습니다. 키·몸무게와 체형 특이사항이 마네킹에 반영되었어요.');
+  const bmi = state.profile.weight / (state.profile.height / 100) ** 2;
+  message('#bodyMsg', bmi < 13 || bmi > 45
+    ? '저장했어요. 그런데 흔하지 않은 값이에요. 키와 몸무게가 맞는지 확인해 주세요.'
+    : '저장했어요. 키·몸무게와 체형 특이사항이 마네킹에 반영됐어요.', bmi < 13 || bmi > 45);
   renderSummary();
   renderAddPanel(true);
   renderCloset();
@@ -199,11 +208,11 @@ function renderAddPanel(resetSize = false) {
   const list = SIZES[state.addCat];
   const rec = recommendSize(state.addCat, state.profile);
   const keep = !resetSize && list.includes(size.value) ? size.value : rec || list[Math.floor(list.length / 2)];
-  options(size, list, keep);
+  options(size, sizeOptions(state.addCat, state.profile), keep);
   $('#sizeHint').textContent = rec
     ? `내 체형 추천 사이즈: ${rec} (참고용, 브랜드마다 다를 수 있어요)`
     : state.addCat === 'accessory'
-      ? '악세사리는 S · FREE · L 중에서 골라요.'
+      ? '액세서리는 S · FREE · L 중에서 골라요.'
       : '신체 정보를 저장하면 추천 사이즈를 알려드려요.';
   updateShopLinks();
 }
@@ -251,6 +260,10 @@ $('#searchBtn').addEventListener('click', () => {
 });
 
 let photoSeq = 0;
+// 터치 기기에는 Ctrl+V나 끌어오기 안내를 하지 않는다.
+if (matchMedia('(pointer: coarse)').matches) {
+  $('#dropText').replaceChildren('눌러서 옷 사진을 찍거나', document.createElement('br'), '앨범에서 골라 주세요');
+}
 const dropHint = [...$('#dropText').childNodes];
 
 const safeUrl = (url) => (/^https?:\/\//i.test(url || '') ? url : '');
@@ -264,6 +277,21 @@ function readInfo() {
     pageUrl: safeUrl($('#infoUrl').value.trim()),
   };
 }
+
+$('#infoPrice').addEventListener('input', (e) => {
+  const clean = e.target.value.replace(/[^\d,]/g, '');
+  if (clean !== e.target.value) {
+    e.target.value = clean;
+    message('#addMsg', '가격은 숫자만 넣을 수 있어요.', true);
+  }
+});
+$('#infoUrl').addEventListener('change', (e) => {
+  const value = e.target.value.trim();
+  if (value && !safeUrl(value)) {
+    e.target.value = '';
+    message('#addMsg', '상품 페이지 주소는 http 또는 https로 시작해야 해요.', true);
+  }
+});
 
 function clearInfo() {
   for (const sel of ['#infoName', '#infoPrice', '#infoStore', '#infoUrl', '#imageUrl']) $(sel).value = '';
@@ -291,6 +319,7 @@ function clearPhoto() {
   $('#aiFacts').replaceChildren();
   $('#dropText').replaceChildren(...dropHint);
   $('#colorPick').value = '';
+  $('#fabricPick').value = '';
   $('#useMine').disabled = true;
 }
 
@@ -400,8 +429,8 @@ async function analysePhoto(seq) {
     // 확신이 낮으면 고칠 수 있게 직접 고르기 칸을 열어 둔다.
     if (unsure) $('#manualBox').open = true;
     setStatus(unsure
-      ? `AI가 "${judged.kind}"(으)로 판단했지만 확신이 낮아요. 아래에서 확인해 주세요.`
-      : `AI가 "${judged.kind}"(으)로 판단했어요.`);
+      ? `AI가 "${judged.kind}"${ro(judged.kind)} 판단했지만 확신이 낮아요. 아래에서 확인해 주세요.`
+      : `AI가 "${judged.kind}"${ro(judged.kind)} 판단했어요.`);
   }
   state.art = await cutout(state.photo, 28);
   if (seq !== photoSeq) return;
@@ -620,7 +649,7 @@ async function restoreItems(items) {
 async function deleteForever(items) {
   const targets = items.filter((i) => i.trashedAt);
   if (!targets.length) return;
-  const what = targets.length === 1 ? `'${targets[0].name}'을(를)` : `선택한 옷 ${targets.length}개를`;
+  const what = targets.length === 1 ? `'${targets[0].name}'${jong(targets[0].name) ? '을' : '를'}` : `선택한 옷 ${targets.length}개를`;
   if (!confirm(`${what} 완전히 삭제할까요? 삭제하면 되돌릴 수 없어요.`)) return;
   try {
     for (const item of targets) {
@@ -664,14 +693,14 @@ function infoEditor(item) {
 // 옷장의 옷 아래에 붙는 사이즈 선택, 맞음새, 상품 정보
 function itemTools(item) {
   const size = h('select', { 'aria-label': `${item.name} 사이즈` });
-  options(size, SIZES[item.cat], item.size);
+  options(size, sizeOptions(item.cat, state.profile), item.size);
   size.onchange = async () => {
     item.size = size.value;
     await putItem(item);
     renderCloset();
     renderStage();
   };
-  const meta = [item.kind, item.cut, fitLabel(item.cat, item.size, state.profile)].filter(Boolean).join(' · ');
+  const meta = [item.kind, item.cut, isRecommended(item.cat, item.size, state.profile) ? '추천 사이즈' : ''].filter(Boolean).join(' · ');
   return [h('span', { className: 'wd-meta', textContent: meta }), size, infoEditor(item)];
 }
 
@@ -693,7 +722,8 @@ async function drawMannequin() {
     // 체형 특이사항(shape)은 마네킹 모양을, features는 추천 사이즈(3D 옷의 조임 정도)를 바꾼다.
     const base = state.profile || { ...examples[state.previewGender], features: checkedFeatures() };
     await viewer.update({ ...base, shape: base.features || [] }, wornEntries(), { closed: state.outerClosed });
-    if (mine === drawing) message('#stageMsg', state.profile ? '' : '예시 체형이에요. 신체 정보를 저장해 주세요.');
+    // "내 정보 되돌리기"가 있는 안내는 뒤이은 그리기가 지우지 않는다.
+    if (mine === drawing && !$('#stageMsg .undo-body')) message('#stageMsg', state.profile ? '' : '예시 체형이에요. 신체 정보를 저장해 주세요.');
   } catch (err) {
     console.error(err);
     message('#stageMsg', `마네킹을 그리지 못했어요: ${err.message}`, true);
@@ -708,7 +738,7 @@ function renderStage() {
   $('#wornList').replaceChildren(...order.map((slot) => {
     const { item } = worn[slot];
     return h('li', {
-      textContent: [CATEGORIES[item.cat].label, item.name, item.size, fitLabel(item.cat, item.size, state.profile)]
+      textContent: [CATEGORIES[item.cat].label, item.name, item.size, isRecommended(item.cat, item.size, state.profile) ? '추천' : '']
         .filter(Boolean).join(' · '),
     });
   }));
@@ -1001,7 +1031,7 @@ async function designLoad(src, seq) {
       }
       if (!body.busy) return designFail(body.message || '이미지를 만들지 못했어요.');
       if (attempt >= MAX_RETRIES) {
-        return designFail(`${body.message || '서버가 붐벼요.'} 자동으로 ${MAX_RETRIES}번 다시 시도했지만 계속 붐벼요. 잠시 뒤에 "다시 만들기"를 눌러 주세요.`);
+        return designFail(`지금은 이미지를 만들 수 없어요. 자동으로 ${MAX_RETRIES}번 더 시도했어요. 잠시 뒤에 "다시 만들기"를 눌러 주세요.`);
       }
       // 에러 화면 대신 안내 문구로 기다린다.
       clearTimeout(design.timer);
@@ -1011,7 +1041,7 @@ async function designLoad(src, seq) {
         await sleep(1000);
         if (seq !== design.seq) return;
       }
-      designWait(`옷을 디자인하는 중입니다... (다시 시도 ${attempt + 1}/${MAX_RETRIES})`);
+      designWait(`옷을 디자인하는 중이에요... (다시 시도 ${attempt + 1}/${MAX_RETRIES})`);
     }
   } catch (err) {
     if (seq !== design.seq) return;
@@ -1069,7 +1099,7 @@ function startDesign(keepWords = false) {
   design.raw = null;
   $('#designCut').textContent = '흰 배경 투명하게';
   for (const sel of ['#designUse', '#designCut', '#designAgain']) $(sel).disabled = true;
-  designWait('옷을 디자인하는 중입니다...');
+  designWait('옷을 디자인하는 중이에요...');
   // 같은 설명이라도 누를 때마다 다른 결과가 나오도록 새 번호(seed)를 쓴다.
   design.url = imageUrl(buildPrompt(english), Math.floor(Math.random() * 1e6));
   design.startedAt = Date.now();
@@ -1377,21 +1407,47 @@ function wearPreset(preset) {
   save('outerClosed', state.outerClosed);
   state.adjustCat = null;
   // 프리셋에 담아 둔 신체 정보가 있으면 마네킹과 '내 몸' 칸에 적용한다. (예전 프리셋에는 없다)
+  const before = state.profile && { ...state.profile };
+  let changed = false;
   if (preset.body) {
-    state.profile = { gender: 'male', note: '', ...state.profile, ...preset.body, features: [...preset.body.features] };
-    save('profile', state.profile);
-    bodyForm.height.value = state.profile.height;
-    bodyForm.weight.value = state.profile.weight;
-    bodyForm.foot.value = state.profile.foot || '';
-    for (const box of bodyForm.querySelectorAll('input[name="features"]')) box.checked = state.profile.features.includes(box.value);
-    renderSummary();
-    renderAddPanel(true);
-    renderCloset();
+    const next = { gender: 'male', note: '', ...state.profile, ...preset.body, features: [...preset.body.features] };
+    changed = Boolean(before) && ['height', 'weight', 'foot', 'features'].some((k) => String(before[k] ?? '') !== String(next[k] ?? ''));
+    applyProfile(next);
   }
   renderStage();
   location.hash = '#app';
   // 마네킹을 다 그린 뒤에 알려야 그리기가 끝나며 지우는 안내에 덮이지 않는다.
-  if (missing) lastDraw.then(() => message('#stageMsg', `옷장에 없는 옷 ${missing}벌은 빼고 입혔어요.`));
+  // 그리기가 끝나며 안내가 지워지므로, 그 뒤에 알린다.
+  if (missing || changed) {
+    lastDraw.then(() => {
+      message('#stageMsg', [
+        changed ? '저장할 때의 신체 정보를 적용했어요.' : '',
+        missing ? `옷장에 없는 옷 ${missing}벌은 빼고 입혔어요.` : '',
+      ].filter(Boolean).join(' '));
+      if (changed) {
+        const undo = h('button', { type: 'button', className: 'undo-body', textContent: '내 정보 되돌리기' });
+        // 다시 그리기가 끝난 뒤에 알려야 안내가 지워지지 않는다.
+        undo.onclick = () => { applyProfile(before); message('#stageMsg', ''); renderStage(); lastDraw.then(() => message('#stageMsg', '신체 정보를 되돌렸어요.')); };
+        $('#stageMsg').append(' ', undo);
+        // 되돌리기를 누를 시간이 있도록, 몇 초 뒤 흐려지는 기본 동작을 멈춘다.
+        clearTimeout(fadeTimers.get($('#stageMsg')));
+        setTimeout(() => { if (undo.isConnected) message('#stageMsg', ''); }, 30000); // 30초 뒤에는 거둔다.
+      }
+    });
+  }
+}
+
+// 신체 정보를 저장하고 '내 몸' 칸과 옷장에 반영한다.
+function applyProfile(profile) {
+  state.profile = profile;
+  save('profile', profile);
+  bodyForm.height.value = profile.height;
+  bodyForm.weight.value = profile.weight;
+  bodyForm.foot.value = profile.foot || '';
+  for (const box of bodyForm.querySelectorAll('input[name="features"]')) box.checked = (profile.features || []).includes(box.value);
+  renderSummary();
+  renderAddPanel(true);
+  renderCloset();
 }
 
 function deletePreset(preset, no) {
@@ -1464,7 +1520,7 @@ function renderCoordi() {
         const btn = h('button', { type: 'button', className: 'rack-item', title: `${item.name} 입기/벗기` },
           h('span', { className: 'rack-pic' }, h('img', { src: rackPicture(item), alt: '', loading: 'lazy' })),
           h('span', { className: 'rack-name', textContent: item.name }),
-          h('span', { className: 'rack-meta', textContent: [item.kind, item.size].filter(Boolean).join(' · ') }),
+          h('span', { className: 'rack-meta', textContent: [item.kind, item.size, isRecommended(item.cat, item.size, state.profile) ? '추천' : ''].filter(Boolean).join(' · ') }),
           h('span', { className: 'rack-badge', textContent: '착용 중' }));
         btn.setAttribute('aria-pressed', String(isWorn(item)));
         btn.onclick = () => { toggleWear(item); renderCoordi(); };

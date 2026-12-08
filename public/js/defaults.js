@@ -65,9 +65,14 @@ async function updatePictures(list, have) {
   }
 }
 
+// 옷장에 처음 넣는 일이 끝났다는 신호. 추천 코디는 이 뒤에 그린다. (첫 방문에 빈 카드가 뜨지 않게)
+let closetDone;
+export const closetReady = new Promise((resolve) => { closetDone = resolve; });
+export const addDefaultItems = (profile) => fillCloset(profile).finally(() => closetDone());
+
 // 기본 옷은 브라우저마다 한 번만 넣는다. 그 뒤에 버리거나 삭제한 기본 옷은 다시 생기지 않는다.
 // 나중에 추가한 기본 옷(batch)은 그 묶음만 한 번 더 넣는다.
-export async function addDefaultItems(profile) {
+async function fillCloset(profile) {
   const res = await fetch('defaults/items.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error('기본 옷 목록을 읽지 못했어요.');
   const list = await res.json();

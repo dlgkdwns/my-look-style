@@ -85,7 +85,7 @@ async function bitmapOf(blob) {
   try {
     return await createImageBitmap(blob);
   } catch {
-    throw new Error('이미지를 읽을 수 없습니다.');
+    throw new Error('이미지를 읽을 수 없어요.');
   }
 }
 

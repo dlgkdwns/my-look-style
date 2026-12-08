@@ -15,7 +15,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 async function get(name) {
   const res = await fetch(DIR + name);
-  if (!res.ok) throw new Error(`인체 모델 파일을 읽지 못했습니다: ${name}`);
+  if (!res.ok) throw new Error(`인체 모델 파일을 읽지 못했어요: ${name}`);
   return res;
 }
 

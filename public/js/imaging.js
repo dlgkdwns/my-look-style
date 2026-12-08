@@ -28,7 +28,7 @@ export function whenLoaded(img) {
   if (img.complete && img.naturalWidth) return Promise.resolve();
   return new Promise((resolve, reject) => {
     img.onload = () => resolve();
-    img.onerror = () => reject(new Error('이미지를 읽을 수 없습니다.'));
+    img.onerror = () => reject(new Error('이미지를 읽을 수 없어요.'));
   });
 }
 
@@ -63,7 +63,7 @@ async function toCanvas(blob, maxSide) {
   try {
     bitmap = await createImageBitmap(blob);
   } catch {
-    throw new Error('이미지를 읽을 수 없습니다. JPG, PNG, WEBP 파일을 사용해 주세요.');
+    throw new Error('이미지를 읽을 수 없어요. JPG, PNG, WEBP 파일을 사용해 주세요.');
   }
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');

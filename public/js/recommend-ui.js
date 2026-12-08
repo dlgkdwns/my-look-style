@@ -1,4 +1,4 @@
-// 첫 화면 아래 '추천 코디' 구역: 카드 4장(출근룩 · 계절 · 오늘 날씨 · 캘린더 일정)을 그린다.
+// 첫 화면 아래 '추천 코디' 구역: 카드 4장(AI 추천 코디 · 계절 · 오늘 날씨 · 캘린더 일정)을 그린다.
 import {
   recommend, outfitShot, weatherPlace, setWeatherPlace, seasonOf, setPickedSeason, SEASON_NAMES,
   eventOutfit, dateKey, loadEvents, addEvent, removeEvent, specialOf, eventsOn,
@@ -33,7 +33,7 @@ function makeCard(o, n) {
   // 날짜·날씨 표시는 카드 밖(위)에 둔다. (마네킹 머리 위 악세사리를 가리지 않게)
   if (o.badge) {
     const badge = document.createElement('span');
-    badge.className = 'rec-badge' + (o.kind === 'weather' ? ' weather' : '') + (o.kind === 'event' ? ' event' : '');
+    badge.className = 'rec-badge' + (o.kind === 'weather' ? ' weather' : '') + (o.kind === 'event' ? ' event' : '') + (o.kind === 'ai' ? ' ai' : '');
     badge.textContent = o.badge;
     over.append(badge);
   }
@@ -71,13 +71,10 @@ function makeCard(o, n) {
     name.className = 'name';
     name.textContent = p.item.name;
     const small = document.createElement('small');
-    small.textContent = `${CATEGORIES[p.item.cat].label} · ${p.item.size || ''}`;
+    // 내 신체 정보에 맞는 사이즈를 적는다. ("작은 편" 같은 딱지는 붙이지 않는다)
+    small.textContent = [CATEGORIES[p.item.cat].label, p.size ?? p.item.size].filter(Boolean).join(' · ');
     name.append(small);
-    const fit = document.createElement('span');
-    fit.className = 'rec-fit' + (p.fit && p.fit !== '추천 사이즈' && p.fit !== '여유 있음' ? ' warn' : '');
-    fit.textContent = p.fit || '';
-    if (!p.fit) fit.hidden = true;
-    row.append(img, name, fit);
+    row.append(img, name);
     return row;
   }));
   li.querySelector('.rec-why').append(...o.reasons.map((r) => Object.assign(document.createElement('li'), { textContent: r })));

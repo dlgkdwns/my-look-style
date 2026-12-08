@@ -1,6 +1,6 @@
 // 추천 코디: 옷장의 옷을 분위기(테마)별로 조합해 보여 준다.
 // 고르는 기준: ① 테마에 어울리는 종류 ② 내 체형의 추천 사이즈와 맞는지(핏) ③ 색 조합 ④ 코디끼리 겹치지 않게.
-import { CATEGORIES, fitLabel, slotOf } from './data.js';
+import { CATEGORIES, fitLabel, recommendSize, slotOf } from './data.js';
 import { load, allItems } from './store.js';
 import { cutout, features } from './imaging.js';
 
@@ -88,6 +88,8 @@ async function prepare(profile) {
     slot: slotOf(item),
     color: colors[item.id] || '',
     fit: profile ? fitLabel(item.cat, item.size, profile) : '',
+    // 카드에 적는 사이즈: 저장된 신체 정보에 맞는 사이즈. (신체 정보가 없으면 옷에 적힌 사이즈)
+    size: (profile && recommendSize(item.cat, profile)) || item.size || '',
   }));
 }
 
@@ -138,12 +140,8 @@ function pick(theme, pool, used, jitter) {
 
 function reasons(picks, profile) {
   const lines = [];
-  const fits = picks.filter((p) => p.fit);
-  const good = fits.filter((p) => p.fit === '추천 사이즈' || p.fit === '여유 있음');
-  if (profile && fits.length) {
-    lines.push(good.length === fits.length
-      ? `키 ${profile.height}cm · ${profile.weight}kg 기준 모두 맞는 사이즈예요`
-      : `사이즈 확인: ${fits.filter((p) => !good.includes(p)).map((p) => `${p.item.name}(${p.fit})`).join(', ')}`);
+  if (profile && picks.some((p) => p.fit)) {
+    lines.push(`키 ${profile.height}cm · ${profile.weight}kg에 맞는 사이즈로 적었어요`);
   }
   const tones = [...new Set(picks.filter((p) => ['outer', 'top', 'bottom'].includes(p.slot)).map((p) => p.color).filter(Boolean))];
   if (tones.length) lines.push(`${tones.join(' · ')} 톤 조합`);
@@ -162,7 +160,7 @@ export const SEASON_NAMES = { spring: '봄', summer: '여름', autumn: '가을',
 // 테마 하나로 코디 하나를 만든다. (옷이 모자라면 빈 카드 정보를 돌려준다)
 function build(theme, pool, used, jitter, profile) {
   if (theme.unavailable) return { ...theme, picks: [], empty: theme.unavailable, reasons: [] };
-  const picks = pick(theme, pool, used, jitter);
+  const picks = theme.preset || pick(theme, pool, used, jitter);
   const missing = theme.need.filter((slot) => !picks.some((p) => p.slot === slot));
   if (missing.length) {
     // 자리는 지키고, 어떤 옷이 없어서 못 골랐는지 알려 준다.
@@ -180,14 +178,64 @@ function build(theme, pool, used, jitter, profile) {
   };
 }
 
+// 한 벌로 입었을 때 얼마나 잘 어울리는지: 색 조합 · 사이즈 · 갖춰 입은 정도
+function harmony(picks) {
+  const main = picks.filter((p) => ['outer', 'top', 'bottom', 'shoes'].includes(p.slot));
+  const colors = main.map((p) => p.color).filter(Boolean);
+  const points = new Set(colors.filter((c) => !NEUTRAL.has(c)));
+  let s = 0;
+  // 강한 색은 하나일 때 포인트가 되고, 둘 이상이면 서로 부딪친다.
+  s += points.size === 1 ? 1.2 : points.size === 0 ? 0.6 : -2 * (points.size - 1);
+  // 상의와 하의의 색이 다르면 위아래가 나뉘어 보여 좋다.
+  const top = picks.find((p) => p.slot === 'top')?.color;
+  const bottom = picks.find((p) => p.slot === 'bottom')?.color;
+  if (top && bottom) s += top === bottom ? -0.6 : 0.8;
+  // 겉옷과 상의의 색이 다르면 겹쳐 입은 모습이 살아난다.
+  const outer = picks.find((p) => p.slot === 'outer')?.color;
+  if (outer && top) s += outer === top ? -0.4 : 0.5;
+  // 신발은 겉옷이나 하의와 색이 통하면 정돈돼 보인다.
+  const shoes = picks.find((p) => p.slot === 'shoes')?.color;
+  if (shoes && (shoes === outer || shoes === bottom || shoes === top)) s += 0.5;
+  // 색이 너무 여러 가지면 산만하다.
+  s -= Math.max(0, new Set(colors).size - 3) * 0.7;
+  s += main.reduce((t, p) => t + (FIT_SCORE[p.fit] ?? 0), 0) / Math.max(1, main.length) * 0.5;
+  // 양말·소품까지 갖추면 조금 더 좋다.
+  s += Math.min(3, picks.length - main.length) * 0.25;
+  return s;
+}
+
+// 1번 카드(AI 추천 코디): 여러 분위기로 한 벌씩 짜 보고, 가장 잘 어울리는 조합을 고른다.
+function aiTheme(pool, jitter, now) {
+  const season = seasonOf(now);
+  let best = null;
+  for (const style of Object.values(STYLES)) {
+    const theme = fitSeason(style, season);
+    const picks = pick(theme, pool, new Map(), jitter);
+    if (theme.need.some((slot) => !picks.some((p) => p.slot === slot))) continue;
+    const score = harmony(picks) + Math.random() * jitter;
+    if (!best || score > best.score) best = { theme, picks, score, style };
+  }
+  const label = { id: 'ai', kind: 'ai', title: 'AI 추천 코디', badge: '✨ 추천 룩' };
+  if (!best) {
+    return { ...label, note: '옷장의 옷을 조합해 가장 잘 어울리는 코디', need: ['top', 'bottom', 'shoes'], slots: {}, lack: '상의·하의·신발을 담아 주세요' };
+  }
+  return {
+    ...best.theme, ...label,
+    note: '옷장의 옷을 여러 가지로 조합해 보고 가장 잘 어울리는 코디를 골랐어요',
+    preset: best.picks,
+    closed: Boolean(best.theme.formal),
+    why: [`여러 분위기로 짜 본 조합 중 "${best.style.title}"가 색 조합이 가장 좋았어요`],
+  };
+}
+
 // eventDate: 4번 캘린더에서 고른 날짜('YYYY-MM-DD'). 없으면 다가오는 일정·특별한 날.
 export async function recommend({ jitter = 0, eventDate = '' } = {}) {
   const profile = load('profile', null);
   const [pool, weather] = await Promise.all([prepare(profile), getWeather().catch((err) => ({ error: err.message }))]);
   const now = new Date();
   const day = eventDate || nextEventDate(now);
-  // 1번: 출근룩 · 2번: 오늘 날짜의 계절 · 3번: 지금 날씨 · 4번: 캘린더 일정
-  const themes = [THEMES[0], seasonTheme(now), weatherTheme(weather), eventTheme(day, now)];
+  // 1번: AI 추천 코디 · 2번: 오늘 날짜의 계절 · 3번: 지금 날씨 · 4번: 캘린더 일정
+  const themes = [aiTheme(pool, jitter, now), seasonTheme(now), weatherTheme(weather), eventTheme(day, now)];
   const used = new Map();
   return { profile, outfits: themes.map((theme) => build(theme, pool, used, jitter, profile)), weather, eventDate: day };
 }

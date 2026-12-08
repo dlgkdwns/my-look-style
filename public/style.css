@@ -846,3 +846,6 @@ html, body { overflow-x: clip; } /* 첫 화면 장식이 옆으로 삐져나와 
 @keyframes hint-bob { 50% { transform: translate(-50%, 5px); } }
 @media (prefers-reduced-motion: reduce) { .hero-more { animation: none; } }
 @media (max-width: 720px) { .recommend { padding: 16px 16px 56px; } .rec-head { flex-direction: column; align-items: flex-start; } }
+/* 첫 화면 제목: 좁은 화면에서만 "가진 옷도," 뒤에서 줄을 바꾼다. */
+.narrow-break { display: none; }
+@media (max-width: 720px) { .narrow-break { display: inline; } }

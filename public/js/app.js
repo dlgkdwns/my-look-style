@@ -1243,6 +1243,12 @@ async function savePreset(name) {
   button.disabled = true;
   try {
     const preset = { id: crypto.randomUUID(), savedAt: Date.now(), worn, closed: state.outerClosed, thumb: await presetThumb() };
+    // 저장할 때의 신체 정보(키·몸무게·발 사이즈·체형 특이사항)도 함께 담아, 입혀 볼 때 마네킹에 그대로 적용한다.
+    // (프리셋 카드의 정보란에는 보여 주지 않는다)
+    if (state.profile) {
+      const { height, weight, foot, features } = state.profile;
+      preset.body = { height, weight, foot: foot || '', features: [...(features || [])] };
+    }
     if (name) preset.name = name;
     presets.push(preset);
     try {
@@ -1370,6 +1376,18 @@ function wearPreset(preset) {
   save('worn', state.worn);
   save('outerClosed', state.outerClosed);
   state.adjustCat = null;
+  // 프리셋에 담아 둔 신체 정보가 있으면 마네킹과 '내 몸' 칸에 적용한다. (예전 프리셋에는 없다)
+  if (preset.body) {
+    state.profile = { gender: 'male', note: '', ...state.profile, ...preset.body, features: [...preset.body.features] };
+    save('profile', state.profile);
+    bodyForm.height.value = state.profile.height;
+    bodyForm.weight.value = state.profile.weight;
+    bodyForm.foot.value = state.profile.foot || '';
+    for (const box of bodyForm.querySelectorAll('input[name="features"]')) box.checked = state.profile.features.includes(box.value);
+    renderSummary();
+    renderAddPanel(true);
+    renderCloset();
+  }
   renderStage();
   location.hash = '#app';
   // 마네킹을 다 그린 뒤에 알려야 그리기가 끝나며 지우는 안내에 덮이지 않는다.

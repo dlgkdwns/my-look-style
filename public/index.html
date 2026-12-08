@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>나만의 옷 코디</title>
+  <title>Codi Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&display=swap">
@@ -13,9 +13,9 @@
 </head>
 <body class="view-home">
   <header class="topbar">
-    <a class="logo" href="#home" aria-label="나만의 옷 코디 처음 화면으로">
+    <a class="logo" href="#home" aria-label="Codi Studio 처음 화면으로">
       <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 8.5a2.6 2.6 0 1 1 2.6 2.6c-1.4 0-2.6.9-2.6 2.3M16 13.4 5 22.5h22Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>
-      나만의 옷 코디
+      Codi Studio
     </a>
     <nav class="nav-links" aria-label="바로가기">
       <a href="#recommend" data-view="recommend" class="to-recommend">추천 코디</a>
@@ -135,7 +135,8 @@
             <p class="hint">누르면 바로 마네킹 모양과 추천 사이즈(옷의 핏)에 반영돼요.</p>
             <div class="chips" id="featureList"></div>
           </fieldset>
-          <label class="field">직접 적기
+          <!-- 직접 적기 칸은 화면에서 숨긴다. -->
+          <label class="field" style="display: none">직접 적기
             <textarea name="note" rows="3" maxlength="500" placeholder="예) 오른쪽 어깨가 조금 처짐, 종아리가 굵은 편"></textarea>
           </label>
           <button type="submit" class="primary wide">저장하고 마네킹에 반영</button>
@@ -148,7 +149,8 @@
       <section class="panel" id="wornPanel" hidden>
         <h2>입고 있는 옷</h2>
         <ul id="wornList"></ul>
-        <div id="adjustBox" hidden>
+        <!-- 착용 모양 조정은 화면에서 숨긴다. 품은 AI가 옷 사진을 보고 스스로 맞춘다. -->
+        <div id="adjustBox" hidden style="display: none">
           <h3>착용 모양 조정</h3>
           <div class="chips" id="adjustTabs"></div>
           <div id="adjustControls"></div>

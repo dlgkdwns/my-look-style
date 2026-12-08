@@ -407,10 +407,11 @@ async function analysePhoto(seq) {
   if (seq !== photoSeq) return;
   const fit = await ai.estimateFit(state.art, state.addCat, $('#kindPick').value);
   state.addFit = fit || 'regular';
+  state.fitChosen = false;
   // 설명으로 만든 옷은 설명에 적은 핏을 따른다. (바지의 오버핏은 와이드핏)
   // 상품명에 핏이 적혀 있으면 그것도 따른다. (예: "데님 오버핏 자켓")
   const hint = state.fitHint || translate($('#infoName').value).fit;
-  if (hint && fit) state.addFit = state.addCat === 'bottom' && hint === 'over' ? 'wide' : hint;
+  if (hint && fit) { state.addFit = state.addCat === 'bottom' && hint === 'over' ? 'wide' : hint; state.fitChosen = true; }
   renderFitPick();
   updateShopLinks();
   renderFacts();
@@ -456,6 +457,7 @@ async function addToCloset(blob, extra, choice) {
   };
   const art = await cutout(blob, item.tolerance);
   await putItem(item);
+  await autoFit(item);
   state.items.set(item.id, item);
   state.arts.set(item.id, art);
 }
@@ -475,6 +477,8 @@ $('#useMine').addEventListener('click', async () => {
       // AI가 만든 옷 이미지와 판단한 핏(품 여유)을 함께 저장한다.
       ...(state.gen ? { thumb: state.gen } : {}),
       ...(fitted ? { cut: FIT_NAMES[state.addFit], adjust: { loose: fitInfo(state.addFit).loose } } : {}),
+      // 핏을 직접 골랐거나 설명·상품명에 핏이 적혀 있으면 자동 조정이 다시 바꾸지 않는다.
+      ...(state.fitChosen ? { autoFit: 2 } : {}),
       // 3D 마네킹의 원단 질감: 직접 고른 값, 없으면 이름에서 알아낸 값
       ...(($('#fabricPick').value || fabricGuess()) ? { fabric: $('#fabricPick').value || fabricGuess() } : {}),
     }, choice);
@@ -733,6 +737,33 @@ for (const button of document.querySelectorAll('#outerMode button')) {
   };
 }
 
+// 착용 모양(품)을 스스로 맞춘다: 옷 종류마다 흔히 입는 품을 기본으로 하고,
+// 이름에 핏이 적혀 있으면(오버핏·와이드·슬림 등) 그것을 따른다. 옷마다 한 번만 한다.
+// (옷 사진의 윤곽으로 재는 방식은 바지를 모두 와이드핏으로, 상의를 대부분 슬림핏으로 잘못 봐서 쓰지 않는다)
+const KIND_LOOSE = {
+  '가디건': 0.3, '후드 집업': 0.5, '바람막이': 0.5, '자켓': 0, '코트': 0.3, '패딩': 0.6, '롱 패딩': 0.5,
+  '반팔 티셔츠': 0.2, '긴팔 티셔츠': 0.2, '민소매': 0, '카라 티셔츠': 0, '셔츠': 0.1, '니트': 0.3, '맨투맨': 0.6, '후드티': 0.7,
+  '청바지': 0.3, '슬랙스': 0.2, '면바지': 0.3, '와이드 팬츠': 1.6, '카고 팬츠': 0.9, '커브드 팬츠': 1, '트레이닝 팬츠': 0.5, '반바지': 0.4,
+};
+function looseOf(item) {
+  const name = item.name || '';
+  if (/슬림|스키니|타이트/.test(name)) return -0.6;
+  if (/오버핏|오버사이즈|루즈|박시|와이드/.test(name)) return item.cat === 'bottom' ? 1.6 : 1.5;
+  return KIND_LOOSE[item.kind] ?? 0;
+}
+async function autoFit(item) {
+  if (item.autoFit >= 2 || !hasFit(item.cat, item.kind)) return;
+  item.autoFit = 2;
+  // 사진으로 잰 예전 값(슬림 -0.8 · 레귤러 0 · 와이드 1.6 · 오버 2)이거나 값이 없을 때만 바꾼다. 직접 맞춘 값은 둔다.
+  const old = item.adjust?.loose;
+  if (old === undefined || [-0.8, 0, 1.6, 2].includes(old)) {
+    const loose = looseOf(item);
+    item.adjust = { ...item.adjust, loose };
+    item.cut = FIT_NAMES[loose <= -0.4 ? 'slim' : loose >= 1.2 ? (item.cat === 'bottom' ? 'wide' : 'over') : 'regular'];
+  }
+  await putItem(item);
+}
+
 function renderAdjust(worn, order) {
   $('#adjustBox').hidden = !order.length;
   if (!order.length) return;
@@ -810,7 +841,7 @@ function initAddPanel() {
   for (const sel of ['#colorPick', '#kindPick']) $(sel).addEventListener('change', updateShopLinks);
   $('#colorPick').addEventListener('change', () => { if (state.photo) { state.judged = null; renderFacts(); } });
   $('#kindPick').addEventListener('change', () => { renderFitPick(); onManualChange(); });
-  $('#fitPick').addEventListener('change', (e) => { state.addFit = e.target.value; onManualChange(); });
+  $('#fitPick').addEventListener('change', (e) => { state.addFit = e.target.value; state.fitChosen = true; onManualChange(); });
   options($('#fabricPick'), [['', '자동 (이름·종류에 맞춤)'], ...Object.entries(FABRIC_NAMES)]);
   $('#fabricPick').addEventListener('change', () => { if (state.photo) renderFacts(); });
   $('#keyword').addEventListener('input', updateShopLinks);
@@ -1474,6 +1505,7 @@ async function start() {
         }
         state.arts.set(item.id, await cutout(item.blob, item.tolerance));
         state.items.set(item.id, item);
+        await autoFit(item);
       } catch (err) {
         console.warn('불러오지 못한 옷', item.id, err);
       }

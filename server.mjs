@@ -1,4 +1,4 @@
-// 나만의 옷 코디 - 로컬 서버 (설치할 패키지 없음, Node.js 20 이상)
+// Codi Studio - 로컬 서버 (설치할 패키지 없음, Node.js 20 이상)
 // 하는 일: 화면 파일 제공, 사용자가 넣은 주소의 이미지 가져오기
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -155,5 +155,5 @@ createServer((req, res) => {
     process.exit(1);
   })
   .listen(PORT, '127.0.0.1', () => {
-    console.log(`나만의 옷 코디: http://localhost:${PORT}`);
+    console.log(`Codi Studio: http://localhost:${PORT}`);
   });

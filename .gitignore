@@ -6,3 +6,6 @@ node_modules/
 public/closet-extra/
 # 반영 전에 확인하던 미리보기 파일
 public/preview/
+# Cloudflare 배포용으로 만드는 폴더
+dist/
+.wrangler/

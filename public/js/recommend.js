@@ -6,6 +6,7 @@ import { cutout, features } from './imaging.js';
 
 // 겉옷을 꼭 입히지 않는다. 상황·날씨·계절·날짜를 보고 겉옷 없이도 되는 날에는 겉옷을 빼기도 한다.
 // 겉옷을 입힐 가능성(0~1). 체감 기온을 알면 기온으로, 모르면 그 날짜의 달로 정한다.
+// 계절·날씨·일정 카드: 겨울(12~2월)이나 추운 날처럼 겉옷이 꼭 필요하면 반드시 입힌다(1).
 const MONTH_OUTER = [1, 1, 0.9, 0.6, 0.3, 0, 0, 0, 0.3, 0.65, 0.9, 1]; // 1월 ~ 12월
 function outerChance(date, feels, style) {
   let chance = feels == null ? MONTH_OUTER[date.getMonth()]
@@ -197,8 +198,9 @@ function build(theme, pool, used, jitter, profile, avoid) {
     picks,
     worn: Object.fromEntries(picks.map((p) => [p.slot, p.item.id])),
     closed: theme.closed ?? (theme.id === 'winter' || theme.id === 'office'),
-    reasons: [...(theme.why || []), ...(optionalOuter && theme.slots.outer && !picks.some((p) => p.slot === 'outer')
-      ? ['겉옷 없이도 괜찮은 날이라 겉옷을 뺐어요'] : []), ...reasons(picks, profile)],
+    // 겉옷을 뺀 코디에는 "겉옷을 골랐어요"라는 설명을 남기지 않는다.
+    reasons: [...(theme.why || []).filter((line) => picks.some((p) => p.slot === 'outer') || !/겉옷을 골랐어요/.test(line)), ...(optionalOuter && theme.slots.outer && !picks.some((p) => p.slot === 'outer')
+      ? [theme.bare ? '세 번에 한 번은 겉옷을 벗은 모습으로 보여 드려요' : '겉옷 없이도 괜찮은 날이라 겉옷을 뺐어요'] : []), ...reasons(picks, profile)],
   };
 }
 
@@ -238,12 +240,15 @@ const WHEN = {
 };
 
 // 1번 카드(AI 추천 코디): 여러 분위기로 한 벌씩 짜 보고, 가장 잘 어울리는 조합을 고른다.
-function aiTheme(pool, jitter, now, avoid, feels) {
+function aiTheme(pool, jitter, now, avoid, feels, bare) {
   const season = seasonOf(now);
   let best = null;
   for (const [key, style] of Object.entries(STYLES)) {
     if (!WHEN[key]) continue; // 조문 코디처럼 특별한 날에만 입는 옷차림은 뺀다.
-    const theme = fitSeason(style, season, outerChance(now, feels, key));
+    if (bare && style.formal && key === 'formal') continue; // 정장은 자켓까지가 한 벌이라, 겉옷을 벗는 차례에는 고르지 않는다.
+    const theme = { ...fitSeason(style, season, bare ? 0 : outerChance(now, feels, key)), bare };
+    // 겉옷을 벗은 모습에는 머플러도 두르지 않는다.
+    if (bare && theme.slots['accessory:neck']) theme.slots = { ...theme.slots, 'accessory:neck': theme.slots['accessory:neck'].filter((kind) => kind !== '머플러') };
     const picks = pick(theme, pool, new Map(), jitter, avoid);
     if (theme.need.some((slot) => !(slot === 'outer' && theme.outerChance < 1) && !picks.some((p) => p.slot === slot))) continue;
     const score = harmony(picks) + Math.random() * jitter;
@@ -281,9 +286,13 @@ const lastItems = [null, null, null, null]; // 카드마다 방금 보여 준 �
 const lookOf = (o) => ['outer', 'top', 'bottom'].map((slot) => o.worn?.[slot] || '').join('|');
 function freshOutfits(pool, jitter, profile, now, weather, day) {
   const makers = [
-    (avoid) => aiTheme(pool, jitter, now, avoid, weather?.error ? null : weather?.feels),
+    (avoid) => aiTheme(pool, jitter, now, avoid, weather?.error ? null : weather?.feels, bare),
     () => seasonTheme(now), () => weatherTheme(weather), () => eventTheme(day, now),
   ];
+  // 1번 AI 추천 코디는 세 번 중 한 번(3번째, 6번째 …)은 겉옷을 벗은 모습으로 보여 준다. (횟수는 브라우저에 기억한다)
+  const shown = load('aiLookCount', 0) + 1;
+  localStorage.setItem('aiLookCount', JSON.stringify(shown));
+  const bare = shown % 3 === 0;
   const used = new Map();
   return makers.map((make, i) => {
     const avoid = jitter > 0 ? lastItems[i] : null;

@@ -65,10 +65,29 @@ async function updatePictures(list, have) {
   }
 }
 
+// 기본 옷의 옷장 사진을 이 컴퓨터에만 있는 상품 사진으로 바꾼다. (closet-extra/replace.json)
+// 쇼핑몰 사진이라 저장소(GitHub)에는 없으므로, 파일이 없으면 기본 사진을 그대로 쓴다.
+async function replacePictures() {
+  try {
+    const res = await fetch('closet-extra/replace.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const have = await allItems();
+    for (const { id, thumbFile, rev } of await res.json()) {
+      const item = have.find((i) => i.id === id);
+      if (!item || (item.extraRev || 0) >= rev) continue;
+      const picture = await fetch(`closet-extra/${thumbFile}`, { cache: 'no-cache' });
+      if (!picture.ok) continue;
+      await putItem({ ...item, thumb: new Blob([await picture.blob()], { type: 'image/png' }), extraRev: rev });
+    }
+  } catch (err) {
+    console.warn(err);
+  }
+}
+
 // 옷장에 처음 넣는 일이 끝났다는 신호. 추천 코디는 이 뒤에 그린다. (첫 방문에 빈 카드가 뜨지 않게)
 let closetDone;
 export const closetReady = new Promise((resolve) => { closetDone = resolve; });
-export const addDefaultItems = (profile) => fillCloset(profile).finally(() => closetDone());
+export const addDefaultItems = (profile) => fillCloset(profile).then(replacePictures).finally(() => closetDone());
 
 // 기본 옷은 브라우저마다 한 번만 넣는다. 그 뒤에 버리거나 삭제한 기본 옷은 다시 생기지 않는다.
 // 나중에 추가한 기본 옷(batch)은 그 묶음만 한 번 더 넣는다.

@@ -232,9 +232,17 @@ function makeTop(ctx) {
     let r = beneath(angle, y);
     // 남성 상의도 턱 없이 비스듬히 잇는다. 겉옷은 위쪽(가슴)으로만 완만하게 넓힌다.
     const slope = slim ? 0.3 : 0.15;
-    for (let k = -12; k <= 12; k++) {
-      const dy = k * 0.012 * h;
-      r = Math.max(r, beneath(angle, y + dy) - Math.abs(dy) * slope);
+    {
+      // 촘촘히 살펴 계단처럼 층지지 않게 하고, 겨드랑이 위로는 빨리 좁혀
+      // 안에 입은 옷의 품이 어깨와 옷깃까지 번지지 않게 한다. (가로 줄무늬 주름·깔때기 옷깃 방지)
+      const edge = armpitY - 0.01 * h;
+      const over = Math.max(0, y - edge);
+      if (over > 0) r = Math.max(r, beneath(angle, edge - 1e-5) - over * 0.5);
+      for (let k = -36; k <= 36; k++) {
+        const dy = k * 0.004 * h;
+        const cost = y + dy < edge ? Math.abs(dy) * slope + over * (0.5 - slope) : Math.abs(dy) * slope;
+        r = Math.max(r, beneath(angle, y + dy) - cost);
+      }
     }
     return r;
   };
@@ -251,7 +259,9 @@ function makeTop(ctx) {
   const open = ctx.cat === 'outer' && !ctx.layers.product && !ctx.layers.closed;
   const openTop = spec.lapel || spec.vee ? veeY : collarY;
   // 높이 y에서 앞 중심부터 벌어진 각도: 아래로 갈수록 조금 넓어진다.
-  const gapAt = (y) => 0.21 + 0.2 * clamp((openTop - y) / (openTop - hem), 0, 1);
+  // 세운 깃이 있는 겉옷은 열었을 때 목 쪽도 넉넉히 벌어진다.
+  const gapTop = spec.stand && !spec.lapel && !spec.vee ? 0.36 : 0.21;
+  const gapAt = (y) => gapTop + (0.41 - gapTop) * clamp((openTop - y) / (openTop - hem), 0, 1);
   const turnOf = (angle) => Math.abs(Math.atan2(Math.sin(angle - Math.PI / 2), Math.cos(angle - Math.PI / 2)));
 
   const STEPS = 90;
@@ -566,7 +576,12 @@ function makeTop(ctx) {
     // 세운 깃은 위로 갈수록 목 쪽으로 오므라들어 목을 감싼다. (깔때기처럼 넓게 서지 않게)
     const hug = (k) => 1 - 0.09 * k;
     const band = [0, 1, 2, 3].map((k) => offsetRing(last, 0.004 - k * 0.0025)
-      .map(([x, y, z]) => [x * hug(k), y + k * 0.012 * h * (spec.standLow || 1), torso.zc + (z - torso.zc) * hug(k)]));
+      .map(([x, y, z], n, ring) => {
+        // 열어 입으면 깃의 앞쪽 끝이 목을 조이지 않고 바깥으로 젖혀져 낮게 눕는다.
+        const edge = open ? smooth(0, 1, 1 - Math.min(n, ring.length - 1 - n) / 9) : 0;
+        const f = hug(k) + edge * k * 0.1;
+        return [x * f, y + k * 0.012 * h * (spec.standLow || 1) * (1 - 0.6 * edge), torso.zc + (z - torso.zc) * f];
+      }));
     mesh(plain(wrapUp(surface(band), band[0].length)), trim, group);
     mesh(plain(cord(band[3], 0.004, !open)), trim, group);
   }
@@ -574,7 +589,9 @@ function makeTop(ctx) {
     const up = ctx.hoodUp && ctx.head;
     const parts = up ? hoodUp(h, neckline, onBody, ctx.head) : hood(h, neckline, onBody, armhole ? 15 : 21);
     // 머리에 쓴 후드는 시보리가 아니라 몸판과 같은 원단이다. (테두리·끈만 시보리)
-    parts.forEach((g, n) => mesh(plain(g), up && n === 0 ? clothMaterial(photo, spec.fabric, 0.96) : trim, group));
+    // 내려놓은 후드와 목을 두른 부분도 몸판 원단으로 만든다. (시보리 무늬가 얼룩져 보이지 않게)
+    const shell = up ? 1 : 2;
+    parts.forEach((g, n) => mesh(plain(g), n < shell ? clothMaterial(photo, spec.fabric, 0.96) : trim, group));
   }
 
   const hide = (i) => {
@@ -795,11 +812,14 @@ function hood(h, neckline, onBody, width) {
     return Array.from({ length: 41 }, (__, n) => {
       const q = n / 20 - 1; // -1 ~ 1
       const side = Math.sqrt(Math.max(0, 1 - q * q));
-      const spread = width * (1 - 0.42 * t * t);
-      const a = back + q * spread;
-      const y = neckline(angleOf(a)) + 0.006 * h * (1 - t) - t * h * (0.025 + 0.105 * side);
-      const puff = Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.92)) * side;
-      return onBody(a, y, 0.004 + 0.028 * puff);
+      {
+        // 물방울처럼 한 점에 매달리지 않게, 어깨 너비로 넓고 납작하게 늘어뜨린다.
+        const spread = width * 1.2 * (1 - 0.34 * t * t);
+        const a = back + q * spread;
+        const y = neckline(angleOf(a)) - 0.005 * h - t * h * (0.02 + 0.085 * side ** 0.7);
+        const puff = Math.sin(Math.PI * t) ** 0.8 * side ** 0.7;
+        return onBody(a, y, 0.004 + 0.02 * puff);
+      }
     });
   });
   const m = loft(rows.slice().reverse(), false);
@@ -812,7 +832,23 @@ function hood(h, neckline, onBody, width) {
     const a = SEG / 4 + s * (3 + k * 0.25);
     return onBody(a, neckline(angleOf(a)) - k * 0.04 * h, 0.007);
   }), 0.0028, false));
-  return [g, cord(rows[15], 0.0032, false), ...strings];
+  {
+    // 내려놓은 후드가 목을 두르며 도톰하게 말려 있는 부분. 앞의 끈 자리에서 가늘게 끝난다.
+    const N = 64;
+    const from = SEG / 4 + 3.1;
+    const roll = Array.from({ length: N + 1 }, (_, n) => {
+      const a = from + (n / N) * (SEG - 6.2);
+      const thick = 0.3 + 0.7 * Math.sin((Math.PI * n) / N) ** 0.6;
+      return Array.from({ length: 9 }, (__, k) => {
+        const u = k / 8;
+        const arch = Math.sin(Math.PI * u);
+        return onBody(a, neckline(angleOf(a)) + thick * h * (0.013 * arch - 0.022 * u), 0.003 + thick * 0.022 * arch);
+      });
+    });
+    const band = sheet(roll);
+    band.attributes.color.array.fill(0.94);
+    return [g, band, cord(rows[15], 0.0032, false), ...strings];
+  }
 }
 
 // 머리에 쓴 후드: 목선에서 올라와 머리를 감싸고, 얼굴 쪽은 열려 있다.
@@ -1011,8 +1047,8 @@ function makePants(ctx) {
         const ankleFold = spec.end > 0.9 ? 1 - smooth(hem, hem + 0.11 * h, y) : 0;
         const hipFold = Math.exp(-(((y - crotch - 0.005 * h) / (0.035 * h)) ** 2));
         const wrinkle = crease * (0.0009 * folds(angle, y * 2, sign)
-          + 0.0022 * kneeFold * folds(angle * 0.4, y * 5, sign * 3)
-          + 0.003 * ankleFold * folds(angle * 0.5, y * 5.5, sign * 5)
+          + 0.0011 * kneeFold * folds(angle * 0.4, y * 5, sign * 3) // 무릎 가로 주름이 마디처럼 보이지 않게 옅게
+          + 0.002 * ankleFold * folds(angle * 0.5, y * 5.5, sign * 5)
           + 0.002 * hipFold * folds(angle * 1.3, y * 3, 2));
         let radius = grid[r][a] + wrinkle;
         if (spec.crease && y < crotch) radius += 0.004 * Math.max(0, Math.abs(Math.sin(angle)) - 0.93) / 0.07;

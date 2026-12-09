@@ -52,8 +52,10 @@ async function fetchImage(url, hops = 0) {
   if (res.status >= 300 && res.status < 400 && res.headers.get('location') && hops < 4) {
     return fetchImage(new URL(res.headers.get('location'), target).href, hops + 1);
   }
-  const type = (res.headers.get('content-type') || '').split(';')[0].trim();
-  if (!res.ok || !/^image\/(jpeg|png|webp|gif|avif|bmp)$/i.test(type)) throw new Error('not an image');
+  // 일부 쇼핑몰은 표준이 아닌 "image/jpg"로 보낸다. 표준 이름으로 바꿔 돌려준다.
+  const sent = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const type = sent === 'image/jpg' ? 'image/jpeg' : sent;
+  if (!res.ok || !/^image\/(jpeg|png|webp|gif|avif|bmp)$/.test(type)) throw new Error('not an image');
 
   const chunks = [];
   let size = 0;

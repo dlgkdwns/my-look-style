@@ -128,6 +128,8 @@ function pick(theme, pool, used, jitter, avoid) {
     if (slot === 'outer' && theme.outerChance !== undefined && theme.outerChance < 1) {
       if (jitter ? Math.random() >= theme.outerChance : theme.outerChance < 0.5) continue;
     }
+    // 넥타이는 셔츠를 입었을 때만 맨다.
+    if (slot === 'accessory:tie' && picked.find((x) => x.slot === 'top')?.item.kind !== '셔츠') continue;
     let options = pool.filter((p) => p.slot === slot && kinds.includes(p.item.kind));
     // 비·눈 오는 날에는 쉽게 더러워지는 밝은 신발을 뺀다. (다른 신발이 있을 때)
     if (slot === 'shoes' && theme.wet) {
@@ -390,14 +392,14 @@ const STYLE_WORDS = [
 ];
 const STYLES = {
   formal: {
-    title: '정장 코디', note: '자켓과 슬랙스로 갖춰 입은 단정한 코디', formal: true, closed: true,
+    title: '정장 코디', note: '자켓과 슬랙스로 갖춰 입은 단정한 코디', formal: true, closed: true, suit: true,
     need: ['outer', 'top', 'bottom', 'shoes'], colors: ['네이비', '차콜', '블랙', '그레이', '화이트'],
-    slots: { outer: ['자켓', '코트'], top: ['셔츠', '니트', '카라 티셔츠'], bottom: ['슬랙스', '면바지'], shoes: ['구두', '로퍼'], socks: ['중목 양말', '발목 양말'], 'accessory:wrist': ['손목시계'] },
+    slots: { outer: ['자켓', '코트'], top: ['셔츠', '니트', '카라 티셔츠'], bottom: ['슬랙스', '면바지'], shoes: ['구두', '로퍼'], socks: ['중목 양말', '발목 양말'], 'accessory:wrist': ['손목시계'], 'accessory:tie': ['넥타이'] },
   },
   funeral: {
-    title: '조문 코디', note: '검은색 위주로 차분하게 갖춰 입은 코디', formal: true, closed: true,
+    title: '조문 코디', note: '검은색 위주로 차분하게 갖춰 입은 코디', formal: true, closed: true, suit: true,
     need: ['outer', 'top', 'bottom', 'shoes'], colors: ['블랙', '차콜', '네이비'], colorWeight: 3,
-    slots: { outer: ['자켓', '코트'], top: ['셔츠', '니트'], bottom: ['슬랙스'], shoes: ['구두', '로퍼'], socks: ['중목 양말', '발목 양말'] },
+    slots: { outer: ['자켓', '코트'], top: ['셔츠', '니트'], bottom: ['슬랙스'], shoes: ['구두', '로퍼'], socks: ['중목 양말', '발목 양말'], 'accessory:tie': ['넥타이'] },
   },
   smart: {
     title: '단정한 코디', note: '깔끔하지만 너무 딱딱하지 않은 코디', formal: true,
@@ -431,7 +433,8 @@ function fitSeason(theme, season, chance) {
   if (season === 'winter' && slots.outer && !theme.formal) {
     slots.outer = [...new Set(['패딩', '롱 패딩', '코트', ...slots.outer])];
   }
-  if (season === 'winter') slots['accessory:neck'] = [...new Set([...(slots['accessory:neck'] || []), '머플러'])];
+  // 정장 차림(면접·조문)에는 겨울에도 목도리를 두르지 않는다. 대신 넥타이를 맨다.
+  if (season === 'winter' && !theme.suit) slots['accessory:neck'] = [...new Set([...(slots['accessory:neck'] || []), '머플러'])];
   if (season === 'winter' && !theme.formal) slots['accessory:head'] = [...new Set([...(slots['accessory:head'] || []), '비니'])];
   return { ...theme, slots, need: season === 'winter' ? [...new Set([...theme.need, 'outer'])] : theme.need, outerChance: chance };
 }
@@ -681,6 +684,7 @@ export async function outfitShot(outfit, profile) {
     const canvas = shooter.box.querySelector('canvas');
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     return new Promise((resolve) => requestAnimationFrame(() => {
+      shooter.viewer.render();
       const out = document.createElement('canvas');
       out.width = 420;
       out.height = 560;

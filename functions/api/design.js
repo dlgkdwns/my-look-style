@@ -16,7 +16,9 @@ export async function onRequestGet({ request }) {
       status = 400;
       throw new Error('blocked');
     }
-    const res = await fetch(target, { redirect: 'error', signal: AbortSignal.timeout(80000) });
+    // Cloudflare에서는 redirect: 'error'를 쓸 수 없다. 따라가지 않게만 하고, 다른 주소로 넘기면 실패로 본다.
+    const res = await fetch(target, { redirect: 'manual', signal: AbortSignal.timeout(80000) });
+    if (res.status >= 300 && res.status < 400) throw new Error('redirected');
     const type = (res.headers.get('content-type') || '').split(';')[0].trim();
     if (!res.ok || !/^image\/(jpeg|png|webp)$/i.test(type)) {
       status = res.status;

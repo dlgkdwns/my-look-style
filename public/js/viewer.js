@@ -282,9 +282,19 @@ export function createViewer(container) {
     controls.update();
   };
 
-  renderer.setAnimationLoop(() => {
+  // 화면에 보일 때만 그린다. 다른 방(첫 화면·추천 코디 등)에 있거나 화면 밖에 있으면 쉬어서,
+  // 보이지 않는 3D 화면이 그래픽을 붙잡아 다른 화면이 버벅이지 않게 한다.
+  let onScreen = true;
+  new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }).observe(container);
+  const shown = () => onScreen && (container.checkVisibility
+    ? container.checkVisibility({ visibilityProperty: true })
+    : getComputedStyle(container).visibility !== 'hidden');
+  const render = () => {
     controls.update();
     renderer.render(scene, camera);
+  };
+  renderer.setAnimationLoop(() => {
+    if (shown()) render();
   });
 
   let bodyKey = '';
@@ -389,6 +399,8 @@ export function createViewer(container) {
   return {
     update,
     view,
+    // 사진을 찍기 직전에 한 번 그린다. (화면에 보이지 않는 3D 화면은 스스로 그리지 않는다)
+    render,
     setAutoRotate: (on) => { controls.autoRotate = on; },
   };
 }

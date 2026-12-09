@@ -1244,6 +1244,7 @@ async function presetThumb() {
   const out = document.createElement('canvas');
   out.width = 300;
   out.height = 400;
+  viewer.render();
   const cw = Math.min(canvas.width, canvas.height * 0.75);
   out.getContext('2d').drawImage(canvas, (canvas.width - cw) / 2, 0, cw, canvas.height, 0, 0, 300, 400);
   return out.toDataURL('image/webp', 0.85);

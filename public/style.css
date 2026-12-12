@@ -732,7 +732,8 @@ body.stage-full #stagePanel { z-index: 100; }
   .wd-side, .wd-hint { display: none; }
   .wd-head { flex-wrap: wrap; }
   .wd-head h2 { flex: 1; }
-  .wd-tabs { order: 3; flex-basis: 100%; }
+  /* 머리줄 안의 탭만 한 줄을 다 쓴다. 종류 필터(.wd-kinds)는 세로로 쌓이는 칸이라 같은 값을 주면 높이가 100%가 된다. */
+  .wd-head .wd-tabs { order: 3; flex-basis: 100%; }
   .wd-row { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
   .wd-item.rail .wd-picture { height: 124px; }
   .wd-foot { flex-wrap: wrap; }
